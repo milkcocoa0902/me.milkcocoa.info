@@ -22,7 +22,7 @@
     "@aws-sdk/client-lambda": "3.1155.0",
     "@aws-sdk/client-sts": "3.1155.0",
     "@mdit/plugin-container": "^2.0.2",
-    "@opennextjs/cloudflare": "^1.20.8",
+    "@opennextjs/cloudflare": "^1.20.20",
     "@shikijs/engine-oniguruma": "^4.5.0",
     "@sindresorhus/slugify": "^4.0.1",
     "@smithy/fetch-http-handler": "5.8.0",
