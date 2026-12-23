@@ -1,7 +1,7 @@
 ---
 title: "Lambda Web AdapterでFastAPIをLambdaに載せてみる"
 description: 'FastAPIで作ったAPIをAWS Lambda Web Adapterで動かしてみました。LambdaとWebアプリをつなぐ仕組み、Dockerfileへの組み込み方、実行時間やコールドスタートなどの注意点をまとめています。'
-date: '2026-10-31T14:00:00.000+09:00'
+date: '2026-09-26T14:00:00.000+09:00'
 emoji: "🦙"
 type: "tech"
 topics:
