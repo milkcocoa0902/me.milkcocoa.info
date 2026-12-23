@@ -9,6 +9,13 @@ topics:
   - OpenFOAM
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/openfoam-perfoamance-bench)のミラーです。
+
+**初稿執筆日：2024年11月13日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 前回に引き続き、OpenFOAMで遊んでみました。  
 今回は、motorBikeチュートリアルに対して、並列化したりしなかったりと試して比較してみました。

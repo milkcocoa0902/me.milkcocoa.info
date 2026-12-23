@@ -10,6 +10,13 @@ topics:
   - サーバーサイド
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/ktor_application_02)のミラーです。
+
+**初稿執筆日：2023年8月15日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 ## この記事はなに？
 

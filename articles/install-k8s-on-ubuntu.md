@@ -9,6 +9,13 @@ topics:
     - docker
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/install-k8s-on-ubuntu)のミラーです。
+
+**初稿執筆日：2024年6月12日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 こんにちは、ここあです。  
 k8s環境の構築に手間取って朝5時に寝たものの、始業はいつもと変わらず9時なのでとても眠いです。  

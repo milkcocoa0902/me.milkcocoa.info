@@ -11,6 +11,13 @@ topics:
  - Next.js
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/markdown-reload-on-save)のミラーです。
+
+**初稿執筆日：2023年10月23日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 ## この記事はなに？
 最近、ポートフォリオのサイトをVue2から移行するためにReactを触り始めて、せっかくなのでブログも構築ってことでmarkdownで記事を書いてSSGして、、、ということを始めたのですが、

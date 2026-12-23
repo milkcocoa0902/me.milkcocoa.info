@@ -10,6 +10,14 @@ topics:
     - S3
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/backup-zfs-snapshot-to-s3)のミラーです。
+
+**初稿執筆日：2024年6月29日**
+
+記事内の情報は執筆時点のものです。
+:::
+
 こんにちは
 最近、ようやく重い腰を上げてLAN内に存在しているNASの定期バックアップをS3に投げ始めたので、その手順をまとめていこうと思います。  
 

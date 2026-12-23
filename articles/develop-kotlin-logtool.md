@@ -10,6 +10,13 @@ topics:
   - ライブラリ
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/develop-kotlin-logtool)のミラーです。
+
+**初稿執筆日：2023年10月9日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 ## この記事はなに？
 Kotlinでロギング用のライブラリを実装し始めたので、その紹介をします。

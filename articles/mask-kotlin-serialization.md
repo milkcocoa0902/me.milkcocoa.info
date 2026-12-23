@@ -12,6 +12,13 @@ topics:
   - kotlin
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/mask-kotlin-serialization)のミラーです。
+
+**初稿執筆日：2024年1月8日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 みなさん、`kotlin-serialization`使っていますか？
 

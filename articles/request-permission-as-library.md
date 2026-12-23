@@ -9,6 +9,13 @@ topics:
     - ライブラリ公開
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/request-permission-as-library)のミラーです。
+
+**初稿執筆日：2023年12月10日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 ## この記事はなに？
 Androidの開発をしていて、カメラや位置情報を使うときに権限の要求を同期的（＝許可なり拒否なりがその場でわかりたい）場合ってあると思います。  

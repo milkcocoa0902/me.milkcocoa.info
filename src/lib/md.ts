@@ -1,4 +1,6 @@
 import {ArticleDetail} from "@/interface/article";
+import {getAllArticles} from "./api";
+import {articleLinks} from "./articleLinks.mjs";
 import MarkdownIt from "markdown-it";
 import { createHighlighterCore } from "shiki/core"
 import { createOnigurumaEngine } from "@shikijs/engine-oniguruma"
@@ -57,24 +59,9 @@ const highlighter = await createHighlighterCore({
 })
 
 export const renderArticle = async (article: ArticleDetail): Promise<string> => {
-    // リンクカード対象のURLを抽出
-    const urlPattern = /^(https?:\/\/[^\s]+)$/gm;
-    const urls = Array.from(article.content.matchAll(urlPattern)).map(match => match[1]);
+    const resolve = articleLinks(await getAllArticles());
     const ogDataMap: Record<string, OgMetadata> = {};
-
-    if (urls.length > 0) {
-        // 並行数を制限してフェッチ（一度に5つまで）
-        const CONCURRENCY = 5;
-        for (let i = 0; i < urls.length; i += CONCURRENCY) {
-            const chunk = urls.slice(i, i + CONCURRENCY);
-            const ogResults = await Promise.all(chunk.map(url => fetchOgMetadata(url)));
-            ogResults.forEach(data => {
-                ogDataMap[data.url] = data;
-            });
-        }
-    }
-
-
+    const isCardUrl = (url: string) => /^(?:https?:\/\/|\/articles\/)[^\s]+$/.test(url);
     const md = MarkdownIt({
         // Enable HTML tags in source
         html:         false,
@@ -139,6 +126,13 @@ export const renderArticle = async (article: ArticleDetail): Promise<string> => 
         }
     })
 
+    md.renderer.rules.link_open = (tokens, index, options, _env, self) => {
+        const link = tokens[index];
+        const local = resolve(link.attrGet("href") ?? "");
+        if (local) link.attrSet("href", local.blog);
+        return self.renderToken(tokens, index, options);
+    };
+
     const defaultFence = md.renderer.rules.fence!;
     md.renderer.rules.fence = (tokens, index, options, env, self) => {
         const token = tokens[index];
@@ -162,8 +156,7 @@ export const renderArticle = async (article: ArticleDetail): Promise<string> => 
             const nextToken = tokens[idx + 1];
             if (nextToken && nextToken.type === "inline") {
                 const content = nextToken.content.trim();
-                const urlPattern = /^(https?:\/\/[^\s]+)$/;
-                if (urlPattern.test(content) && nextToken.children && nextToken.children.length === 1 && nextToken.children[0].type === "text") {
+                if (isCardUrl(content) && nextToken.children && nextToken.children.length === 1 && nextToken.children[0].type === "text") {
                     // この段落はURLのみで構成されている
                     // 次の次のトークンが paragraph_close であることを確認
                     if (tokens[idx + 2] && tokens[idx + 2].type === "paragraph_close") {
@@ -177,7 +170,7 @@ export const renderArticle = async (article: ArticleDetail): Promise<string> => 
                         if (og) {
                             const title = escapeHtml(og.title || url);
                             const description = escapeHtml(og.description || "");
-                            const safeUrl = escapeHtml(url);
+                            const safeUrl = escapeHtml(resolve(url)?.blog ?? url);
                             const image = og.image ? `<div class="flex-none w-48 h-24 sm:w-64 sm:h-32 bg-slate-800/60"><img src="${escapeHtml(og.image)}" alt="${title}" width="256" height="128" loading="lazy" decoding="async" class="w-full h-full object-cover m-0!" /></div>` : "";
                             const siteName = og.siteName ? `<span class="text-xs text-slate-400">${escapeHtml(og.siteName)}</span>` : "";
                             const favicon = og.favicon ? `<img src="${escapeHtml(og.favicon)}" alt="" width="12" height="12" loading="lazy" decoding="async" class="w-3 h-3 inline-block mr-1 m-0!" />` : "";
@@ -200,7 +193,7 @@ export const renderArticle = async (article: ArticleDetail): Promise<string> => 
 </div><!--`;
                         }
 
-                        const safeUrl = escapeHtml(url);
+                        const safeUrl = escapeHtml(resolve(url)?.blog ?? url);
                         return `<div class="not-prose my-4"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:text-cyan-200 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300">${safeUrl}</a></div><!--`;
                     }
                 }
@@ -261,5 +254,31 @@ export const renderArticle = async (article: ArticleDetail): Promise<string> => 
         });
 
 
-    return md.render(article.content);
+    const env = {};
+    const tokens = md.parse(article.content, env);
+    const urls = [...new Set(tokens.flatMap((token, index) => {
+        if (token.type !== "inline" || tokens[index - 1]?.type !== "paragraph_open"
+            || token.children?.length !== 1 || token.children[0].type !== "text") return [];
+        const url = token.content.trim();
+        return isCardUrl(url) && (!url.startsWith("/") || resolve(url)) ? [url] : [];
+    }))];
+    if (urls.length > 0) {
+        // 並行数を制限してフェッチ（一度に5つまで）
+        const CONCURRENCY = 5;
+        for (let i = 0; i < urls.length; i += CONCURRENCY) {
+            const chunk = urls.slice(i, i + CONCURRENCY);
+            const ogResults = await Promise.all(chunk.map(url => {
+                const local = resolve(url)?.article;
+                return local
+                    ? {url, title: local.title, description: local.description, siteName: "me.milkcocoa.info"}
+                    : fetchOgMetadata(url);
+            }));
+            ogResults.forEach(data => {
+                ogDataMap[data.url] = data;
+            });
+        }
+    }
+
+
+    return md.renderer.render(tokens, md.options, env);
 }

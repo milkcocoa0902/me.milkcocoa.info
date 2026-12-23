@@ -10,6 +10,13 @@ topics:
   - Python
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/cognito-user-srp-auth-challenge)のミラーです。
+
+**初稿執筆日：2022年11月11日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 ※途中の説明をだいぶ端折っています。細かいところは追って追記するのでひとまずは「これでCognitoにログインできるんだな」って感じで思っといてもらえれば  
 

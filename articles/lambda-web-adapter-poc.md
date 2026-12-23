@@ -11,6 +11,13 @@ topics:
   - Docker
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/lambda-web-adapter-poc)のミラーです。
+
+**初稿執筆日：2026年10月31日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 :::message warning
 本記事の執筆中に[Lambda Web Functions](https://aws.amazon.com/blogs/aws/announcing-aws-lambda-web-functions-for-fast-consistent-web-app-performance-anywhere/)が登場しました！！！

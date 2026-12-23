@@ -11,6 +11,13 @@ topics:
   - Python
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/pdf-encription-with-python)のミラーです。
+
+**初稿執筆日：2022年11月11日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 PDFを暗号化したかったんですけどAdobe Acrobatだとサブスクリプションに登録しないといけなくなったみたいで、PDFをパスワード保護するためだけにサブスク登録したくなかったので  
 

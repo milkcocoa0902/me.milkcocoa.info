@@ -12,6 +12,13 @@ topics:
   - Android
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/zip-extention-android)のミラーです。
+
+**初稿執筆日：2022年11月11日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 KotlinでファイルをZip圧縮/展開するコードを実装したので。  
 ちなみにディスク容量のセーフティとかはかけていません。  

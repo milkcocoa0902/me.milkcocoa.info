@@ -9,6 +9,13 @@ topics:
   - 技術書執筆
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/re_view_introduction)のミラーです。
+
+**初稿執筆日：2024年11月23日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 こんばんは、ここあです。  
 今回は、技術系同人誌の執筆によく使われている（らしい）、`Re:VIEW`というものを導入してみます。  

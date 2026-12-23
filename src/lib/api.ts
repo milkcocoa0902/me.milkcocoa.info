@@ -1,3 +1,5 @@
+import {blogSlug, zennSlug} from "./articleLinks.mjs";
+import {stripMirrorNotice} from "./mirrorNotice.mjs";
 import fs from 'fs'
 import { join } from 'path'
 import matter from 'gray-matter'
@@ -37,7 +39,7 @@ export async function getAllArticles(): Promise<Article[]> {
         return {
             type: "zenn",
             title: data['title'],
-            slug: s.realSlug,
+            slug: blogSlug(s.realSlug),
             date: data['date'],
             emoji: data["emoji"],
             published: Boolean(data["published"]),
@@ -52,7 +54,7 @@ export async function getAllArticles(): Promise<Article[]> {
 
 export async function getArticle(slug: String): Promise<ArticleDetail | null> {
     const realSlug = slug.replace(/\.md$/, '')
-    const fullPath = join(articlesDirectory, `${realSlug}.md`)
+    const fullPath = join(articlesDirectory, `${zennSlug(realSlug)}.md`)
 
     if(!fs.existsSync(fullPath)) return null
 
@@ -65,7 +67,7 @@ export async function getArticle(slug: String): Promise<ArticleDetail | null> {
         title: data['title'],
         slug: realSlug,
         date: data['date'],
-        content: content,
+        content: stripMirrorNotice(content),
         description: data['description'],
         emoji: data["emoji"],
         topics: data['topics'] || [],

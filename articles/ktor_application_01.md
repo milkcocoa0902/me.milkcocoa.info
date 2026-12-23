@@ -10,6 +10,13 @@ topics:
   - サーバーサイド
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/ktor_application_01)のミラーです。
+
+**初稿執筆日：2023年7月17日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 唐突ですが、サーバサイドアプリを作るとき、どのような選択肢があるでしょうか？  
 　Pythonを普段使っている人であればDjangoかFlask、  

@@ -10,6 +10,13 @@ topics:
     - Prometheus
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/install-grafana-on-k8s)のミラーです。
+
+**初稿執筆日：2024年6月17日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 こんにちは、あるいはこんばんは。  
 先日、自宅環境にk8sを導入しました。  

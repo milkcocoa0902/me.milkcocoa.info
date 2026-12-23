@@ -11,6 +11,13 @@ topics:
   - 日本郵政
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/digital-address-api-for-kotlin)のミラーです。
+
+**初稿執筆日：2025年6月15日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 こんにちは、ここあです。  
 最近は日本郵便のデジタルアドレスAPIや郵便番号APIを簡単に利用できるKotlinマルチプラットフォームライブラリ「Latte」の開発を進めており、それの紹介です。

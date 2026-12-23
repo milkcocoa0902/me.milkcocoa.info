@@ -11,6 +11,13 @@ topics:
   - Logging
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/colotok-update-0-3-2)のミラーです。
+
+**初稿執筆日：2025年6月23日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 こんにちは。  
 以前、Kotlinでロギングツールを作成した話をしていたのですが、覚えておいででしょうか？

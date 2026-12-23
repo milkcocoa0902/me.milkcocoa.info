@@ -12,6 +12,13 @@ topics:
 
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/publish-pet-sns-app)のミラーです。
+
+**初稿執筆日：2023年7月6日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 こんにちは、ここあです。  
 宣伝がメインの記事ですが、技術要素も交えていこうかと。

@@ -10,6 +10,13 @@ topics:
   - Kotlin
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/websocket-libs-on-ktor)のミラーです。
+
+**初稿執筆日：2025年4月30日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 こんにちは、ここあです。  
 いきなり本題ですが、最近はKtorのWebSocketを（個人的に）便利に使えるようなライブラリの開発を勧めています。  

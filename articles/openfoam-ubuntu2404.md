@@ -10,6 +10,13 @@ topics:
   
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/openfoam-ubuntu2404)のミラーです。
+
+**初稿執筆日：2024年11月9日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 
 こんにちは、ここあです。  

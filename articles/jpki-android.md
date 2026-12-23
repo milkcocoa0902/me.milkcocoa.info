@@ -7,6 +7,13 @@ type: "tech" # tech: 技術記事 / idea: アイデア
 topics: [Android, Kotlin, マイナンバーカード]
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/jpki-android)のミラーです。
+
+**初稿執筆日：2023年12月17日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 ::: message
 この記事は[Android Advent Calendar 2023](https://qiita.com/advent-calendar/2023/android)の13日目の記事です。  

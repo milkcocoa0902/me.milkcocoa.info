@@ -10,6 +10,13 @@ topics:
     - 技術書典
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/techbookfes19-report)のミラーです。
+
+**初稿執筆日：2025年12月3日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 ## はじめに
 こんにちは、ここあです。

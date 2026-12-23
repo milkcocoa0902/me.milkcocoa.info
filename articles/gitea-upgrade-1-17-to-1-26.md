@@ -12,6 +12,13 @@ topics:
   - ZFS
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/gitea-upgrade-1.17-to-1.26)のミラーです。
+
+**初稿執筆日：2026年6月7日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 :::: message alert
 この記事は, Giteaをアップグレードする際にCodexと相談しながら進めたものを、最終的にブログ調にしてもらっています。  

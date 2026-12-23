@@ -11,6 +11,13 @@ topics:
 - Slack
 published: true
 ---
+:::message
+この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/develop-kotlin-logtool2)のミラーです。
+
+**初稿執筆日：2023年12月28日**
+
+記事内の情報は執筆時点のものです。
+:::
 
 ## この記事はなに？
 前回紹介したKotlin製ログツールの、もう一歩踏み込んだ使い方紹介みたいな感じのなにかです。
