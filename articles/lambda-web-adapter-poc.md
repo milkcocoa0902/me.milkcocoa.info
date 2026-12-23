@@ -14,7 +14,7 @@ published: true
 :::message
 この記事は[個人ブログに掲載している記事](https://me.milkcocoa.info/articles/lambda-web-adapter-poc)のミラーです。
 
-**初稿執筆日：2026年10月31日**
+**初稿執筆日：2026年9月26日**
 
 記事内の情報は執筆時点のものです。
 :::
