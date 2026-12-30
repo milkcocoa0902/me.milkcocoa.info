@@ -1,0 +1,50 @@
+.control {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.35rem;
+    justify-items: start;
+}
+
+.button {
+    display: inline-flex;
+    box-sizing: border-box;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #766090;
+    border-radius: 0.5rem;
+    padding: 0.6rem 0.85rem;
+    background: #191125;
+    color: var(--violet, #b99aff);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 650;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.button:hover {
+    border-color: var(--violet, #b99aff);
+    background: #281c39;
+}
+
+.button:active {
+    background: #35254a;
+}
+
+.button:focus-visible {
+    outline: 2px solid var(--cyan, #76e5f5);
+    outline-offset: -4px;
+}
+
+.status {
+    max-inline-size: 100%;
+    margin: 0;
+    color: var(--violet, #b99aff);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}

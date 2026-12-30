@@ -12,14 +12,16 @@ import {
     FaRoute,
     FaTerminal,
 } from "react-icons/fa6";
+import {CopyButton} from "./CopyButton";
 import styles from "./colotok.module.css";
 
 const githubUrl = "https://github.com/milkcocoa0902/Colotok";
 const docsUrl = "https://milkcocoa0902.github.io/colotok/";
-const version = "1.0.0";
+const version = "1.0.1";
 const mavenUrl = "https://central.sonatype.com/artifact/io.github.milkcocoa0902/colotok";
 const title = "Colotok — Kotlinのログを、行き先から自由に。";
 const description = "ログの整形・付加情報・出力先をコードで組み合わせる、Kotlin Multiplatform対応のオープンソースロギングライブラリ。";
+const dependency = `implementation("io.github.milkcocoa0902:colotok:${version}")`;
 
 export const metadata: Metadata = {
     title,
@@ -99,98 +101,82 @@ const modules = [
 export default function ColotokPage() {
     return (
         <article className={styles.page}>
-            <nav className={styles.breadcrumb} aria-label="パンくずリスト">
-                <ol role="list">
-                    <li><Link href="/works">Works</Link></li>
-                    <li aria-current="page">Colotok</li>
-                </ol>
-            </nav>
+            <div className={styles.topbar}>
+                <nav className={styles.breadcrumb} aria-label="パンくずリスト">
+                    <ol role="list">
+                        <li><Link href="/works">Works</Link></li>
+                        <li aria-current="page">Colotok</li>
+                    </ol>
+                </nav>
+                <nav className={styles.sectionNav} aria-label="Colotokのページ内ナビゲーション">
+                    <a href="#features">特徴</a>
+                    <a href="#destinations">出力先</a>
+                    <a href="#quick-start">導入方法 <FaArrowRight aria-hidden="true" /></a>
+                </nav>
+            </div>
 
             <header className={styles.hero}>
                 <div className={styles.heroCopy}>
-                    <p className={styles.eyebrow}><span aria-hidden="true" /> Code-based logging runtime for Kotlin</p>
+                    <p className={styles.wordmark}>Colotok</p>
+                    <p className={styles.eyebrow}>Kotlin Multiplatform logging runtime</p>
                     <h1>Kotlinのログを、<br /><span>行き先から自由に。</span></h1>
-                    <p className={styles.lead}>
-                        ログを書く。文脈を加える。形を整える。<br className={styles.desktopBreak} />
-                        そして、必要な場所へ届ける。
-                    </p>
                     <p className={styles.heroDescription}>
+                        開発中のConsoleから、本番のLokiまで。<br />
                         Colotokは、出力先とログの形式をコードで組み合わせる、
                         Kotlin Multiplatform対応のロギングライブラリです。
                     </p>
-
                     <div className={styles.heroActions}>
-                        <a
-                            className={styles.primaryAction}
-                            href={githubUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="GitHubでColotokを見る（新しいタブで開く）"
-                        >
-                            <FaGithub aria-hidden="true" />
-                            GitHubで見る
-                            <FaArrowRight aria-hidden="true" />
-                        </a>
+                        <a className={styles.primaryAction} href={githubUrl}><FaGithub aria-hidden="true" />GitHubで見る <FaArrowRight aria-hidden="true" /></a>
                         <a className={styles.secondaryAction} href="#quick-start">導入方法を見る</a>
                     </div>
-
                     <ul className={styles.signalList} role="list" aria-label="Colotokの基本情報">
-                        <li><span>Release</span><strong><a href={`${githubUrl}/releases/tag/${version}`}>{version}</a></strong></li>
-                        <li><span>Core</span><strong>Kotlin Multiplatform</strong></li>
-                        <li><span>License</span><strong>Apache 2.0</strong></li>
+                        <li><span className={styles.statusDot} aria-hidden="true" /><a href={`${githubUrl}/releases/tag/${version}`}>v{version}</a></li>
+                        <li>Apache 2.0</li>
+                        <li>Open source</li>
                     </ul>
                 </div>
 
-                <div className={styles.runtimeVisual} aria-label="Colotokでログを複数のProviderへ届けるコードと出力例">
-                    <div className={styles.runtimeGlow} aria-hidden="true" />
+                <figure className={styles.runtimeVisual}>
                     <div className={styles.codeWindow}>
                         <div className={styles.windowBar}>
-                            <span /><span /><span />
-                            <p>Application.kt · 設定省略</p>
+                            <span className={styles.fileLabel}>Application.kt · 設定省略</span>
+                            <span className={styles.codeBadge}>Kotlin</span>
                         </div>
-                        <pre tabIndex={0} aria-label="複数の出力先を組み合わせる概念例"><code><span className={styles.keyword}>val</span> logger = <span className={styles.type}>ColotokLoggerContext</span>(){"\n"}
-    .<span className={styles.method}>addProvider</span>(<span className={styles.type}>ConsoleProvider</span>(<span className={styles.type}>ConsoleProviderConfig</span>())){"\n"}
-    .<span className={styles.method}>addProvider</span>(<span className={styles.type}>LokiProvider</span> {`{ ... }`}){"\n"}
+                        <pre role="region" tabIndex={0} aria-label="複数Providerの構成例。consoleとlokiの設定は省略"><code><span className={styles.keyword}>val</span> logger = <span className={styles.type}>ColotokLoggerContext</span>(){"\n"}
+    .<span className={styles.method}>addProvider</span>(console){"\n"}
+    .<span className={styles.method}>addProvider</span>(loki){"\n"}
     .<span className={styles.method}>getLogger</span>(){"\n\n"}
 logger.<span className={styles.method}>info</span>({"\n"}
     <span className={styles.string}>&quot;Order accepted&quot;</span>,{"\n"}
     <span className={styles.attribute}>mapOf</span>(<span className={styles.string}>&quot;order_id&quot;</span> to <span className={styles.string}>&quot;A-1024&quot;</span>),{"\n"}
 )</code></pre>
-                    </div>
-
-                    <div className={styles.deliveryRail} aria-hidden="true">
-                        <span>record</span><i /><span>format</span><i /><span>deliver</span>
-                    </div>
-
-                    <div className={styles.outputWindow}>
-                        <div className={styles.outputHeading}>
-                            <span>出力イメージ</span>
-                            <i aria-hidden="true" />
+                        <div className={styles.eventRow}>
+                            <p className={styles.outputLabel}>出力イメージ</p>
+                            <p><span className={styles.eventLevel}>INFO</span><code>Order accepted</code></p>
+                            <dl><div><dt>order_id</dt><dd>A-1024</dd></div></dl>
                         </div>
-                        <p><span>12:21:13.354</span> <strong>INFO</strong> Order accepted</p>
-                        <dl>
-                            <div><dt>order_id</dt><dd>A-1024</dd></div>
-                            <div><dt>providers</dt><dd>console, loki</dd></div>
-                        </dl>
                     </div>
-                </div>
+                    <div className={styles.routingLines} aria-hidden="true" />
+                    <ul className={styles.routeOutputs} role="list" aria-label="この構成例のログ出力先">
+                        <li><FaTerminal aria-hidden="true" /><div><strong>Console</strong><span>開発中の確認に</span></div></li>
+                        <li><FaCloud aria-hidden="true" /><div><strong>Grafana Loki</strong><span>ログの集約・検索に</span></div></li>
+                    </ul>
+                    <figcaption>同じログを2つのProviderへ · console / lokiは設定済みのインスタンス</figcaption>
+                </figure>
             </header>
 
-            <section className={styles.statement} aria-labelledby="statement-title">
-                <p className={styles.sectionIndex}>Why Colotok</p>
-                <div>
-                    <h2 id="statement-title">アプリケーションの出来事を、<br />文脈とともに残す。</h2>
-                    <p>
-                        開発中はConsoleへ。本番ではFileやLoki、CloudWatchへ。
-                        ログを書くコードを変えずに、用途に合わせて出力先を組み合わせられます。
-                    </p>
-                </div>
-            </section>
+            <div className={styles.platformStrip}>
+                <p>Kotlin Multiplatform</p>
+                <ul role="list" aria-label="対応プラットフォーム">
+                    {platforms.map((platform) => <li key={platform}>{platform}</li>)}
+                </ul>
+            </div>
 
-            <section className={styles.features} aria-labelledby="features-title">
+            <section className={styles.features} id="features" aria-labelledby="features-title">
                 <div className={styles.sectionHeading}>
                     <p className={styles.sectionIndex}>Built as a runtime</p>
                     <h2 id="features-title">出力だけで終わらない、<br />ログの実行基盤。</h2>
+                    <p>アプリケーションの出来事を、文脈とともに。<br />ログを書くコードを変えずに、用途に合わせて出力先を組み合わせられます。</p>
                 </div>
                 <ol className={styles.featureGrid} role="list">
                     {features.map((feature) => {
@@ -203,18 +189,13 @@ logger.<span className={styles.method}>info</span>({"\n"}
                                 </div>
                                 <p>{feature.label}</p>
                                 <h3>{feature.title}</h3>
-                                <div className={styles.featureRule} aria-hidden="true" />
                                 <p>{feature.description}</p>
                             </li>
                         );
                     })}
                 </ol>
-            </section>
-
-            <section className={styles.pipelineSection} aria-labelledby="pipeline-title">
-                <div className={styles.sectionHeading}>
-                    <p className={styles.sectionIndex}>Logging pipeline</p>
-                    <h2 id="pipeline-title">ひとつのログが、<br />行き先へ届くまで。</h2>
+                <div className={styles.pipelineHeading}>
+                    <h3>ひとつのログが、行き先へ届くまで。</h3>
                     <p>ログに付加情報を添え、出力先ごとに形式を整えて届けます。</p>
                 </div>
                 <ol className={styles.pipeline} role="list">
@@ -231,11 +212,11 @@ logger.<span className={styles.method}>info</span>({"\n"}
                 </ol>
             </section>
 
-            <section className={styles.destinationsSection} aria-labelledby="destinations-title">
+            <section className={styles.destinationsSection} id="destinations" aria-labelledby="destinations-title">
                 <div className={styles.sectionHeading}>
                     <p className={styles.sectionIndex}>Route anywhere</p>
                     <h2 id="destinations-title">近くにも、遠くにも。</h2>
-                    <p>ファイルやクラウドへの出力に加え、既存のログAPIとの連携や、独自の出力先への拡張にも対応します。</p>
+                    <p>Console、ファイル、クラウド。用途に合わせてProviderを追加。<br />SLF4Jを使う既存アプリとの連携や、独自の出力先への拡張もできます。</p>
                 </div>
                 <ul className={styles.destinationGrid} role="list">
                     {destinations.map((destination) => {
@@ -257,7 +238,7 @@ logger.<span className={styles.method}>info</span>({"\n"}
             </section>
 
             <section className={styles.platformSection} aria-labelledby="platform-title">
-                <div>
+                <div className={styles.sectionHeading}>
                     <p className={styles.sectionIndex}>Multiplatform at the core</p>
                     <h2 id="platform-title">共通コードのログを、<br />それぞれの環境へ。</h2>
                     <p>
@@ -265,15 +246,11 @@ logger.<span className={styles.method}>info</span>({"\n"}
                         JVMではSLF4JやCloudWatchとの連携も利用できます。
                     </p>
                 </div>
-                <ul role="list">
-                    {platforms.map((platform, index) => (
-                        <li key={platform}>
-                            <span>{String(index + 1).padStart(2, "0")}</span>
-                            <strong>{platform}</strong>
-                        </li>
-                    ))}
-                </ul>
-                <div className={styles.moduleSupport}>
+                <div className={styles.platformList}>
+                    <h3>対応プラットフォーム</h3>
+                    <ul role="list">{platforms.map((platform) => <li key={platform}>{platform}</li>)}</ul>
+                </div>
+                <div className={styles.moduleSupport} id="module-support">
                     <div className={styles.tableScroll} role="region" aria-label="モジュールの対応環境" tabIndex={0}>
                         <table>
                             <caption>モジュールと対応環境 · {version}</caption>
@@ -283,6 +260,7 @@ logger.<span className={styles.method}>info</span>({"\n"}
                             ))}</tbody>
                         </table>
                     </div>
+                    <p className={styles.tableHint}>横に収まらない場合は、表をスクロールして確認できます。</p>
                 </div>
             </section>
 
@@ -290,43 +268,53 @@ logger.<span className={styles.method}>info</span>({"\n"}
                 <div className={styles.quickStartCopy}>
                     <p className={styles.sectionIndex}>Quick start · v{version}</p>
                     <h2 id="quick-start-title">新しいアプリにも、<br />既存のコードにも。</h2>
-                    <p>Maven Centralから必要なモジュールを追加して導入できます。既存のJVMアプリケーションには、SLF4Jを通じて組み込むこともできます。</p>
+                    <p>Maven Centralから基本モジュールを追加し、Providerを登録してログを出力。既存のJVMアプリケーションには、SLF4Jを通じて組み込めます。</p>
                     <div className={styles.quickLinks}>
-                        <a href={`${docsUrl}01-colotok-introduce.html`} target="_blank" rel="noopener noreferrer">
-                            ドキュメントを読む <FaArrowRight aria-hidden="true" />
+                        <a href={`${docsUrl}01-colotok-introduce.html`}>
+                            導入ドキュメント <FaArrowRight aria-hidden="true" />
                         </a>
-                        <a href={mavenUrl} target="_blank" rel="noopener noreferrer">
+                        <a href={mavenUrl}>
                             Maven Central <FaArrowRight aria-hidden="true" />
                         </a>
                     </div>
                 </div>
                 <div className={styles.installStack}>
                     <div className={styles.snippet}>
-                        <p>build.gradle.kts · 基本モジュール</p>
-                        <pre tabIndex={0} aria-label="Gradleの依存関係"><code><span className={styles.method}>implementation</span>(<span className={styles.string}>{`"io.github.milkcocoa0902:colotok:${version}"`}</span>)</code></pre>
+                        <div className={styles.snippetHeading}><p><span>01</span> build.gradle.kts</p><CopyButton text={dependency} /></div>
+                        <pre role="region" tabIndex={0} aria-label="dependenciesブロックに追加するGradleの依存関係"><code><span className={styles.method}>implementation</span>(<span className={styles.string}>{`"io.github.milkcocoa0902:colotok:${version}"`}</span>)</code></pre>
+                        <p className={styles.snippetNote}>JVM / Androidはdependenciesに、KMPはcommonMain.dependenciesに追加。</p>
                     </div>
                     <div className={styles.snippet}>
-                        <p>SLF4J連携 · JVM</p>
-                        <div className={styles.integrationCopy}>
-                            <h3>ログの呼び出しは、そのまま。</h3>
-                            <p>SLF4JのバックエンドをColotokに切り替えると、アプリや依存ライブラリがSLF4Jに出力するログを、Colotokで扱えます。</p>
-                            <div className={styles.quickLinks}>
-                                <a href={`${docsUrl}official-plugin.html`}>SLF4J連携を見る <FaArrowRight aria-hidden="true" /></a>
-                            </div>
-                        </div>
+                        <div className={styles.snippetHeading}><p><span>02</span> Application.kt · Consoleへの出力</p></div>
+                        <pre role="region" tabIndex={0} aria-label="ConsoleProviderを登録してログを出力する例。importは省略"><code><span className={styles.keyword}>val</span> logger = <span className={styles.type}>ColotokLoggerContext</span>(){"\n"}
+    .<span className={styles.method}>addProvider</span>({"\n"}
+        <span className={styles.type}>ConsoleProvider</span>(<span className={styles.type}>ConsoleProviderConfig</span>()){"\n"}
+    ){"\n"}
+    .<span className={styles.method}>getLogger</span>(){"\n\n"}
+logger.<span className={styles.method}>info</span>(<span className={styles.string}>&quot;Hello, Colotok!&quot;</span>)</code></pre>
+                        <p className={styles.snippetNote}>importは省略。設定の詳細は導入ドキュメントへ。</p>
                     </div>
                 </div>
+                <aside className={styles.integrationCopy} aria-labelledby="integration-title">
+                    <FaCodeBranch aria-hidden="true" />
+                    <div>
+                        <p className={styles.sectionIndex}>SLF4J連携 · JVM</p>
+                        <h3 id="integration-title">いつものログ呼び出しを、そのまま。</h3>
+                        <p>JVMではSLF4Jのバックエンドとしても利用可能。アプリや依存ライブラリがSLF4Jに出力するログを、Colotokで扱えます。</p>
+                    </div>
+                    <a href={`${docsUrl}official-plugin.html`}>SLF4J連携を見る <FaArrowRight aria-hidden="true" /></a>
+                </aside>
             </section>
 
             <footer className={styles.finalCta}>
-                <p className={styles.sectionIndex}>Open source on GitHub</p>
-                <h2>ログの流れを、<br />コードで設計しよう。</h2>
-                <p>Colotokは、Apache 2.0ライセンスで公開しているオープンソースプロジェクトです。</p>
-                <a href={githubUrl} target="_blank" rel="noopener noreferrer">
-                    <FaGithub aria-hidden="true" />
-                    ColotokをGitHubで見る
-                    <FaArrowRight aria-hidden="true" />
-                </a>
+                <div><p className={styles.sectionIndex}>Open source on GitHub</p>
+                    <h2>ログの流れを、<br />コードで設計しよう。</h2>
+                    <p>Colotokは、Apache 2.0ライセンスで公開している<br />オープンソースプロジェクトです。</p>
+                </div>
+                <div className={styles.finalActions}>
+                    <a className={styles.primaryAction} href={githubUrl}><FaGithub aria-hidden="true" />GitHubでColotokを見る <FaArrowRight aria-hidden="true" /></a>
+                    <a className={styles.footerDocs} href={docsUrl}>ドキュメントを読む <FaArrowRight aria-hidden="true" /></a>
+                </div>
             </footer>
         </article>
     );
