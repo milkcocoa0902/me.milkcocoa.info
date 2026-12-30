@@ -1,6 +1,6 @@
 ---
 title: "RDS for PostgreSQLのaws_lambda拡張で「能動的Transactional Outbox」を試してみた"
-description: 'Outboxに書き込んだら、DBのほうからLambdaを呼んでイベントを送り出せないでしょうか。RDS for PostgreSQLのaws_lambda拡張で試し、書き込みにかかる時間と、EventBridge Schedulerで取りこぼしを回収できるかを確かめました。'
+description: '普段はDBからLambdaを呼んですぐにイベントを送り、途中で止まったらOutboxの記録をたどって処理を再開できないでしょうか。RDS for PostgreSQLのaws_lambda拡張とEventBridge Schedulerを使い、取りこぼしの回収と書き込みにかかる時間を検証しました。'
 date: '2026-12-27T21:33:17.401+09:00'
 emoji: "📬"
 type: "tech"
@@ -18,60 +18,79 @@ published: true
 **初稿執筆日：2026年12月27日**
 
 記事内の情報は執筆時点のものです。
+
+個人ブログの記法に従っているため、Zennでは表示が崩れることがあります。その場合は、上記リンクから個人ブログをご覧ください。
 :::
 
 ## はじめに
 
-突然ですが、[Transactional Outboxパターン](https://docs.aws.amazon.com/ja_jp/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)をご存じでしょうか？
+アプリケーションを開発していると、DBの更新にあわせて外部のシステムに処理を依頼したいことがあります。
 
-たとえば、以下のようなシステムを考えてみます。
+ところが、DBの更新をROLLBACKしても、相手がすでに受け付けた依頼までは取り消せません。
 
-ネットショップで商品を注文すると、注文内容がデータベースに登録されます。
-その後、ショップ側のアプリケーションがAmazon SQSに「注文が確定した」というメッセージを送り、これを受け取った倉庫側のシステムが出荷の手配をします。
+途中で障害が起きたとき、**どの処理がどこまで進んでいて、どこからやり直せばいいのか**。復旧にあたる立場なら、まずそこを知りたいところです。
 
-ところが、注文をDBに登録した直後、SQSにメッセージを送る前にアプリケーションが落ちてしまうと困ります。
-お客さんの注文履歴には「注文確定」と出ているのに、倉庫には注文が届いていません。
+### 注文の登録と出荷依頼、どちらを先にするか
 
-かといって、先にSQSにメッセージを送ってしまうと、今度は注文の登録に失敗しても出荷の手配が進んでしまいます。
+ネットショップを例に考えてみます。ショップと倉庫は別々のシステムを使っています。ショップがAmazon SQSに「注文が確定した」というメッセージを送ると、倉庫側のシステムがそれを受け取って出荷を手配します。
 
-こういうときに使えるのが、Transactional Outboxパターンです。
+| ショップ側の処理の順番 | 途中で失敗した場合 |
+|---|---|
+| 注文をCOMMIT → SQSに送信 | COMMIT直後にアプリが落ちると、注文は確定しても倉庫に出荷依頼が届かない |
+| SQSに送信 → 注文をCOMMIT | 注文の登録をROLLBACKしても、倉庫では出荷の手配が進んでしまう |
 
-まず、注文と同じDBに、Outboxと呼ばれるテーブルを用意します。注文を登録するときに、同じトランザクションで「注文が確定した」というイベントもOutboxに書き込んでおきます。
-こうすれば、注文が確定した時点で、後からSQSに送るための情報もDBに残っています。
+特に困るのは、注文履歴だけでは **どの注文の出荷依頼を送りそびれたか** が分からないことです。片っ端から送り直すと、二重に出荷してしまうかもしれません。
 
-では、Outboxに書き込んだイベントを、いつSQSに送ればよいでしょうか。
+### 外部に依頼すべきことをDBに残す
 
-たとえば、Outboxを定期的に確認して、新しいイベントがあればSQSに送る。これでよさそうですが、どれくらいの間隔で確認するか、ちょっと悩みます。
+こういうときに使えるのが、[Transactional Outboxパターン](https://docs.aws.amazon.com/ja_jp/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)です。
 
-10秒おきだと、確認した直後に注文が入った場合、次の確認までほぼ10秒かかります。かといって1秒おきにすると、注文が入らない夜中も毎秒DBに問い合わせることになります。
+注文を登録するDBに、後から送るイベントを記録するテーブル（Outbox）を用意します。そして、次の2つを **同じトランザクションで** 行います。
 
-CDC（Change Data Capture）を使ってDBの変更を検知する方法もあります。ただ、その場合は変更を読み取ってSQSに送る仕組みを別途用意し、運用する必要があります。
+1. 注文テーブルに注文を登録する。
+2. Outboxに「注文が確定した」というイベントを書き込む。
 
-PostgreSQLなら [`LISTEN` / `NOTIFY`](https://www.postgresql.org/docs/17/sql-notify.html) も候補に挙がります。こちらは通知を受け取るためにDBとの接続を維持し、切断されたときの復旧方法も考えておく必要があります。
+COMMITすれば両方の記録が残り、ROLLBACKすれば両方とも取り消されます。後から別のプロセスがOutboxを読み、COMMIT済みのイベントだけをSQSに送ります。
 
-できれば、Outboxを監視するためだけにプロセスを常駐させたくありません。
+私がTransactional Outboxの本質だと考えているのは、分散システムの **可観測性と回復性を高めること** です。今回は、障害が起きたときに次の2つができるよう、イベントごとに処理の完了も記録します。
 
-そこで目を付けたのが、Amazon RDS for PostgreSQLの `aws_lambda` 拡張です。SQLからAWS Lambdaを呼び出せるので、OutboxにINSERTしたタイミングで、イベントを読み出してSQSに送るLambdaを起動できそうです。
+- 未完了のイベントを見つけ、そのIDを手がかりに **どこまで処理が進んだかをログで追う**。
+- 注文を登録し直さずに、**Outboxに残ったイベントから配送を再開する**。
 
-この記事では、DBへの書き込みをきっかけに、DB自身が配送処理を呼び出す構成を **能動的Transactional Outbox** と呼びます。
+### Outboxを何秒おきに見に行くか
 
-## Lambdaに渡すのは「Outboxを見に来て」という通知だけ
+Outboxを定期的に確認して、新しいイベントがあればSQSに送る。これでよさそうですが、確認の間隔にちょっと悩みます。
 
-今回は、次のような構成を試しました。
+- **10秒おき** だと、確認した直後に入った注文の通知がほぼ10秒遅れます。
+- **1秒おき** だと、注文の入らない夜中も毎秒DBに問い合わせることになります。
+
+### DBのほうからLambdaを呼べないか
+
+CDC（Change Data Capture）やPostgreSQLの [`LISTEN` / `NOTIFY`](https://www.postgresql.org/docs/17/sql-notify.html) で変更を検知する方法もあります。ただ、できればOutboxを監視するためだけにプロセスを常駐させたくありません。
+
+そこで目を付けたのが、Amazon RDS for PostgreSQLの `aws_lambda` 拡張です。SQLからAWS Lambdaを呼び出せるので、OutboxへのINSERTをきっかけに配送を始められそうです。
+
+この記事では、こうしてDB自身が配送処理を呼び出す構成を **能動的Transactional Outbox** と呼びます。
+
+今回は、注文の書き込みとイベントの配送にかかる時間を測りました。さらに、配送が途中で止まる状況を意図的に作り、Outboxの記録から処理を再開できるか試しました。
+
+## DBからLambdaに渡すのは「Outboxを見に来て」という通知だけ
 
 ![RDSのaws_lambdaとEventBridge Schedulerが同じDispatcherを起動する。Dispatcherは未完了の行を検索してSQSにイベントIDを送り、Workerが処理結果と完了時刻を同じDBに保存する。](/images/rds-aws-lambda-transactional-outbox/architecture.png)
 
-1. アプリケーションが注文と `OrderCreated` イベントを、同じトランザクションで `orders` と `outbox` に書き込みます。
-2. INSERTトリガーが **Dispatcher Lambda** を非同期で呼び出します。DispatcherはOutboxを検索し、すでにCOMMITされていて、まだWorkerの処理が終わっていないイベントのIDをSQSに送ります。
-3. **Worker Lambda** はSQSから受け取ったIDを使って、Outboxからイベントを取得します。今回は倉庫への出荷依頼の代わりに、同じDBの別テーブルに注文IDと金額を記録します。
+1. **アプリケーション** が注文を `orders` に、`OrderCreated` イベントを `outbox` に書き込みます。OutboxのINSERTトリガーがDispatcherを非同期で呼び出します。
+2. **Dispatcher Lambda** が別のDB接続でOutboxを検索します。COMMIT済みのイベントのうち、Workerの処理が終わっていないものを探し、そのIDをSQSに送ります。
+3. **Worker Lambda** がそのIDでOutboxからイベントを取得し、処理結果と完了時刻を同じDBに記録します。
 
-この記事では、DispatcherがイベントIDをSQSに送ることを「送信」と呼びます。**配送完了** とするのは、Workerが処理結果とOutboxの完了時刻を一緒にCOMMITした時点です。
+今回は倉庫に出荷を依頼する代わりに、Workerが別テーブルに注文IDと金額を記録します。
 
-:::message EventBridge Schedulerの必要性
-`aws_lambda` を呼ぶのは **注文をCOMMITする前** です。COMMITより先にDispatcherが検索を始めると、その検索では今回のイベントが見えません。図の右上のEventBridge Schedulerは、そんなときに同じDispatcherをもう一度呼ぶために置いています。
-:::
+この記事では、SQSにイベントIDを送ることを **送信** と呼びます。**配送完了** とするのは、Workerが処理結果と完了時刻を一緒にCOMMITした時点です。
 
-注文をROLLBACKしても、呼び出したLambdaまで取り消すことはできません。そこで、トリガーがDispatcherに渡すのは次の2項目だけです。
+### トリガーからイベントIDを渡さない理由
+
+トリガーがDispatcherを呼び出すのは **注文をCOMMITする前** です。その後に注文をROLLBACKしても、Lambdaの呼び出しは取り消せません。
+
+そこで、どのイベントを送るかはDispatcherがOutboxを読んで決めます。トリガーから渡すのは次の2項目だけです。
 
 ```json
 {
@@ -80,17 +99,19 @@ PostgreSQLなら [`LISTEN` / `NOTIFY`](https://www.postgresql.org/docs/17/sql-no
 }
 ```
 
-`wake_id` はDBの通知とLambdaのログを突き合わせるためのIDです。イベントIDは渡しません。何を送るかは、Dispatcherが別のDB接続からOutboxを読んで決めます。ROLLBACKされた注文のイベントは検索結果に含まれません。
+`wake_id` は、DB側の通知とDispatcherのログを突き合わせるためのIDです。
 
-この仕組みなら、注文AをCOMMITしたのにDispatcherが起動しなかった場合でも、次の注文Bの通知をきっかけに、取り残されたAのイベントを拾えます。
+:::message EventBridge Schedulerの役割
+DispatcherがCOMMIT前に検索を始めると、今回のイベントはまだ見えません。取りこぼしに備えて、同じDispatcherを定期的に起動します。
+:::
 
 ## DBからの通知だけで、どこまで配送できたか
 
 まず、この構成で注文を1件ずつ登録してみました。東京リージョンで、RDS for PostgreSQL 17（db.t4g.small）とPython 3.13のLambda（256MB）を使っています。
 
-ただ、注文BのついでにAも拾えてしまうと、Aの通知だけで配送できたのか分かりません。そこで、EventBridge Schedulerを無効にして、1件の配送が終わるまで次の注文を入れないようにしました。
+次の注文の通知で前のイベントまで拾えてしまうと、どの通知で配送できたのか分かりにくくなります。そこで今回はSchedulerを無効にし、1件の配送が終わるまで次の注文を入れませんでした。
 
-配送時間は、注文登録用のLambdaがDBからCOMMITの応答を受け取ってから、Workerが処理結果をCOMMITした直後にログを出すまでの時間です。
+**配送時間** は、注文登録用のLambdaがDBからCOMMITの応答を受け取ってから、WorkerがCOMMIT直後のログを出すまでの時間です。別々のLambdaで記録した時刻を使うため、値は概算です。
 
 | 登録件数 | その注文の通知だけで配送できた件数 | 配送時間の中央値 | p95 |
 |---|---:|---:|---:|
@@ -102,31 +123,31 @@ PostgreSQLなら [`LISTEN` / `NOTIFY`](https://www.postgresql.org/docs/17/sql-no
 
 **251件とも、その注文の通知だけで配送できました。**
 
-最初の1件だけは約13秒かかっています。Dispatcherの起動ログが出るまでに約2秒、そこからWorkerが結果を確定するまでにさらに約11秒です。ログを追ってみましたが、原因までは分かりませんでした。
+最初の1件だけは約13秒かかりました。Dispatcherの起動ログが出るまでに約2秒、そこからWorkerが結果を確定するまでにさらに約11秒です。ログを追ってみましたが、原因までは分かりませんでした。
 
-:::details その注文の通知で配送されたことをどう確かめたか
+:::details 通知から配送完了までの確認方法
 
-1. 書き込み側の `NOTICE` とDispatcherのログを `wake_id` で結ぶ。
-2. そのDispatcherのリクエストIDから、送信したイベントIDとSQSが返したメッセージIDを調べる。
-3. 同じメッセージIDを受け取ったWorkerを特定し、取得とCOMMITのログを追う。
-4. 別接続から対象のイベントを照会し、完了時刻が入り、注文IDと金額の一致する結果がちょうど1件あることを確認する。
+| 手がかり | 照合した記録 |
+|---|---|
+| `wake_id` | DBの `NOTICE` とDispatcherの起動ログ |
+| DispatcherのリクエストID | イベントIDとSQSが返したメッセージID |
+| SQSのメッセージID | Workerの受信ログとCOMMITのログ |
 
-たとえば、表の「100件・1回目」の最初の注文では、COMMIT応答から43ms後にDispatcherが起動しました。SQSへの送信成功は322ms後、走査終了は325ms後です。Workerは388ms後に同じメッセージIDを受け取り、543ms後に結果を確定しました。
+別のDB接続で完了時刻を確認し、注文IDと金額が一致する結果が1件だけあることも確かめました。
 
-注文登録用のLambdaが呼び出し元に応答してから約30秒待っても配送完了を確認できなければ、Schedulerを有効にするようにしていました。今回は一度も出番がありませんでした。
+注文登録用Lambdaの応答後、約30秒待っても配送を確認できなければSchedulerを有効にする予定でした。
 
 :::
 
-別々のLambdaで記録した時刻を使っているので、配送時間は概算です。注文を並行して登録したときの性能や、定期ポーリングとの速度差は測っていません。
+注文を並行して登録したときの性能や、定期ポーリングとの速度差は測っていません。
 
 ## 注文を書き込む側はどれだけ待つのか
 
-先ほどの約470msは、注文をCOMMITした後の話です。
-トリガーからLambdaを呼ぶのはその前なので、注文の登録自体にかかる時間も気になります。
+先ほどの約470msは、注文をCOMMITした後の話です。トリガーからLambdaを呼ぶのはその前なので、注文の登録自体にかかる時間も気になります。
 
-そこで通知用のトリガーだけを無効にして、同じ件数の注文を登録してみました。1件ごとに書き込み時間を測ったあと、Dispatcherを手動で起動し、配送を待って次の注文を入れています。
+測定は「通知あり」「通知なし」の順に行いました。通知なしのときはトリガーだけを無効にし、1件書き込むたびにDispatcherを手動で起動して配送完了を待ちました。
 
-通知あり・なしの両方で初回の1件を除き、それぞれ250件（50件、100件、100件）を比較しました。DBへの接続時間は含めず、注文登録側の単調時計で測っています。
+どちらも注文ごとにDBに接続し直し、初回の1件を除いて250件ずつ比較しました。
 
 | 計測区間 | 通知なしの中央値 | 通知ありの中央値 | 通知なしのp95 | 通知ありのp95 |
 |---|---:|---:|---:|---:|
@@ -138,43 +159,44 @@ PostgreSQLなら [`LISTEN` / `NOTIFY`](https://www.postgresql.org/docs/17/sql-no
 
 ![書き込み時間の累積分布。50ms以内に完了した割合は通知なし98.8%、通知あり13.6%。](/images/rds-aws-lambda-transactional-outbox/write-latency.png)
 
-50ms以内に書き込みが終わったのは、通知なしでは250件中247件、通知ありでは250件中34件でした。
+非同期呼び出しでも、Lambda APIから[リクエストを受理したことを示す202応答](https://docs.aws.amazon.com/ja_jp/lambda/latest/dg/invocation-async.html)が返るまで、OutboxへのINSERTは終わりません。先に在庫数を更新していれば、[在庫の行ロック](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS)を持ったまま応答を待ちます。
 
-非同期呼び出しにしたので、Dispatcherの実行が終わるまで待つ必要はありません。それでもトリガーからLambda APIを呼び出し、[リクエストを受理したという202応答](https://docs.aws.amazon.com/ja_jp/lambda/latest/dg/invocation-async.html)が返るまでは、OutboxへのINSERTが終わりません。
+ただし、同じトランザクションで続けてINSERTしたときは、2文目のほうが速く終わりました。毎回約50msの差が出るとは限りません。
 
-同じトランザクションで在庫数をUPDATEしてからOutboxに書き込む場合は、[在庫の行ロック](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS)を持ったままこの応答を待ちます。
+:::details 同じトランザクションで2回INSERTしたときの所要時間
 
-ただし、今回は注文ごとにDBに接続し直しています。また、測定は「通知あり」「通知なし」の順に行いました。
+通知を有効にして、1文につき5行ずつINSERTしました。
 
-ちなみに、通知を有効にしたまま、同じトランザクション内で5行ずつ2回INSERTしてみたところ、1文目が61.5ms、2文目が25.6msでした。もう一度試すと57.2msと18.4ms。
-
-試したのは2回だけですが、どちらも2文目のほうがずいぶん速く終わりました。先ほどの約50msは、注文ごとにDBに接続し直したときの中央値の差です。INSERTのたびに一律で約50ms余計にかかるとは言えません。
-
-## INSERTトリガーからaws_lambdaを呼び出す
-
-では、そのINSERTの中で何をしているのか、実際のSQLを見てみます。
-
-:::details NAT Gatewayを置かずにRDSからLambdaを呼ぶための設定
-
-RDSをプライベートサブネットに配置し、Lambdaも同じVPCのプライベートサブネットに接続しました。
-
-| 通信 | 今回の設定 |
-|---|---|
-| RDS → Lambda API | LambdaのインターフェイスVPCエンドポイントを作成。プライベートDNSを有効化し、DBのセキュリティグループからTCP 443を許可 |
-| Dispatcher・Worker → RDS | Lambda側からDBへTCP 5432を許可。関数ごとにDBユーザーを分け、IAM DB認証で接続 |
-| Dispatcher → SQS | SQSのインターフェイスVPCエンドポイントを作成。Dispatcherの実行ロールに対象キューへの送信を許可 |
-
-RDSには、対象のDispatcherに対する `lambda:InvokeFunction` を許可したIAMロールを `Lambda` 機能用に関連付けました。LambdaのVPCエンドポイントを使うため、DBパラメータグループの **`rds.custom_dns_resolution` を `1`** にしています。
-
-検証用LambdaはDB初期化と注文登録を兼ね、Secrets ManagerのVPCエンドポイント経由でマスターユーザーの接続情報を取得します。
-
-[RDS for PostgreSQL DBインスタンスからAWS Lambda関数を呼び出す](https://docs.aws.amazon.com/ja_jp/AmazonRDS/latest/UserGuide/PostgreSQL-Lambda.html)
+| 試行 | 1文目 | 2文目 |
+|---|---:|---:|
+| 1回目 | 61.5ms | 25.6ms |
+| 2回目 | 57.2ms | 18.4ms |
 
 :::
 
-### 1行以上を追加するINSERT文につき1回、Dispatcherの起動を要求する
+## INSERTトリガーからaws_lambdaを呼び出す
 
-1文で10行INSERTしても、同じテーブルを検索するDispatcherを10回起こす必要はありません。そこで `FOR EACH STATEMENT` を使います。試験用の処理を省いたのが次のSQLです。
+:::details NAT Gatewayを使わない場合の接続設定
+
+RDSとLambdaには同じVPCのプライベートサブネットを使いました。Lambda API、SQS、Secrets ManagerにはインターフェイスVPCエンドポイント経由で接続します。
+
+| 通信 | 今回の設定 |
+|---|---|
+| RDS → Lambda API | プライベートDNSを有効化。DBのセキュリティグループからTCP 443を許可 |
+| Dispatcher・Worker → RDS | TCP 5432。関数ごとにDBユーザーを分けてIAM DB認証 |
+| Dispatcher → SQS | 実行ロールに対象キューへの送信を許可 |
+| 検証用Lambda → Secrets Manager | DB初期化・注文登録用にマスターユーザーの接続情報を取得 |
+
+[RDSの設定](https://docs.aws.amazon.com/ja_jp/AmazonRDS/latest/UserGuide/PostgreSQL-Lambda.html)
+
+- `Lambda` 機能に、Dispatcherへの `lambda:InvokeFunction` を許可したIAMロールを関連付け
+- DBパラメータ `rds.custom_dns_resolution` を `1` に設定
+
+:::
+
+### Dispatcherの呼び出しはINSERT文ごとに最大1回
+
+1文で10行INSERTしても、Dispatcherを10回起こす必要はありません。そこで `FOR EACH STATEMENT` を使います。以下のSQLでは試験用の処理を省いています。
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS aws_lambda CASCADE;
@@ -204,7 +226,7 @@ REFERENCING NEW TABLE AS inserted
 FOR EACH STATEMENT EXECUTE FUNCTION poc.notify_dispatcher();
 ```
 
-文単位のトリガーは、INSERTした行が0件でも呼ばれます。そこで、[`REFERENCING NEW TABLE`](https://www.postgresql.org/docs/17/sql-createtrigger.html) で今回追加した行を参照できるようにして、0件ならそのまま戻ります。
+文単位のトリガーは、1行も追加されなかったときにも呼ばれます。[`REFERENCING NEW TABLE`](https://www.postgresql.org/docs/17/sql-createtrigger.html) で追加された行を参照し、0件ならDispatcherを呼ばずに終了します。
 
 `poc.wake` ではDispatcherのARNを指定し、`invocation_type` を `Event` にして非同期で呼び出します。以下は関数の抜粋です。
 
@@ -220,15 +242,19 @@ EXCEPTION WHEN OTHERS THEN
 END;
 ```
 
-この例外処理では警告を残して注文の登録を続けます。イベントが残れば、次の走査で拾えるためです。上のSQLでは省略していますが、応答のステータスコードが202以外の場合も警告を記録します。
+呼び出し時の例外を捕捉したら、警告を残して注文の登録を続けます。Outboxにイベントが残れば、次の走査で拾えるためです。上の抜粋では省きましたが、202以外の応答も警告として記録します。
 
-ただし、ARNの取得は例外処理の外にありますし、[`WHEN OTHERS` で捕捉できない例外](https://www.postgresql.org/docs/17/plpgsql-control-structures.html#PLPGSQL-ERROR-TRAPPING)もあります。IAMでInvokeを拒否した場合の挙動は未検証です。
+ただし、ARNの取得は例外処理の対象外です。[`WHEN OTHERS` で捕捉できない例外](https://www.postgresql.org/docs/17/plpgsql-control-structures.html#PLPGSQL-ERROR-TRAPPING)もあります。IAMで呼び出しを拒否した場合の挙動は未検証です。
 
 ## Outboxの行をいつ処理済みにするか
 
-[AWSの実装例](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)ではSQSへの送信に成功したらOutboxの行を削除します。今回は倉庫側の処理がどこまで済んだかも追いたかったので、Workerが結果を確定するまで、送信済みの行も未完了として残します。
+[AWSの実装例](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)では、SQSへの送信に成功したらOutboxの行を削除します。今回はWorkerの処理まで追いたいので、**Workerが結果を確定するまで、送信済みのイベントも未完了として残します**。
 
-### Dispatcherは、他のDispatcherが送信中の行を飛ばす
+その間にDispatcherがもう一度起動すると、同じイベントIDを再送することがあります。そこで、Worker側で処理結果の二重登録を防ぎます。
+
+### Dispatcherはロック中の行を飛ばす
+
+ほかのDispatcherが送信中なら、先に別のイベントを送ります。[`SKIP LOCKED`](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE) でロック中の行を飛ばし、未完了の行を古い順に最大10件取得します。
 
 ```sql
 SELECT id, created_at
@@ -239,19 +265,30 @@ LIMIT 10
 FOR UPDATE SKIP LOCKED;
 ```
 
-未完了の行を対象に `(created_at, id)` の部分インデックスを作り、10件ずつ取得します。1ページを1トランザクションとし、取得した行をロックしたままSQSからの応答を待ちます。別のDispatcherは [`SKIP LOCKED`](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE) でその行を飛ばします。
+取得した行は `FOR UPDATE` でロックしたまま、イベントIDをまとめてSQSに送ります。全件の送信を確認したらCOMMITし、ロックを解放します。
 
-`SendMessageBatch` は [HTTP 200でも一部のメッセージの送信に失敗することがあります](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessageBatch.html)。バッチ内の各メッセージに付けたIDが1つでも応答の `Successful` から抜けている場合や、`Failed` に1件でもエラーがある場合は、Dispatcherで例外を投げます。DBをROLLBACKしても、SQSが受け付けた分は取り消せません。
+送信後も、Workerが処理するまでは `processed_at` がNULLのままです。先頭から検索し直すと、同じ10件を繰り返し送ってしまいます。
 
-送信後も `processed_at` はNULLです。同じ10件を繰り返し送らないよう、2ページ目以降は前ページ末尾の `(created_at, id)` より後ろを検索します。次の起動では、前回飛ばした行を拾うために先頭から読み直します。
+そこで、1回の検索で取得した最大10件を1ページとして読み進めます。
 
-`ORDER BY` はページを進めるための指定です。[SQS Standard](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html) でも配送順は保証されません。今回は注文ごとにイベントは1件で、注文確定と取消を順に届ける要件は扱っていません。
+- **次のページ**は、最後に取得した行の `(created_at, id)` を目印に、その続きから読みます。
+- **次の起動時**は、前回飛ばした行も拾えるように、先頭から読み直します。
 
-### Workerは受信したバッチから未完了の行を一括で取得する
+この検索用に、未完了の行だけを対象とした `(created_at, id)` の部分インデックスを作りました。`ORDER BY` で決めるのはOutboxを読む順番です。[SQS Standardの配送順は保証されません](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html)。今回は注文ごとにイベントは1件です。
 
-今回は検証を簡単にするため、Workerの業務処理はOutboxと同じDBへのINSERTだけにしました。倉庫のAPIを呼び出すような外部I/Oは想定していません。そこで、イベントの取得から処理完了の記録までを1つのトランザクションにまとめています。
+:::details SQSへの送信が一部だけ失敗したら
 
-受信したイベントIDの重複を除き、psycopgから `%s` にUUIDの配列を渡します。
+`SendMessageBatch` は [HTTP 200でも一部の送信に失敗することがあります](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessageBatch.html)。`Successful` に全件のIDがそろい、`Failed` が空なら成功です。
+
+それ以外は例外を投げてROLLBACKしますが、SQSが受け付けた分は取り消せません。
+
+:::
+
+### Workerはロックが外れるのを待つ
+
+同じイベントが2つのWorkerに届いたとき、後から来たWorkerはロックが外れるまで待ちます。先に処理を始めたWorkerが失敗したら、もう一方が引き継ぐためです。
+
+Workerは受信したイベントIDの重複を除き、次のUPDATEで未完了の行だけを取得します。`%s` にはpsycopgでUUIDの配列を渡します。
 
 ```sql
 UPDATE poc.outbox
@@ -261,45 +298,42 @@ WHERE processed_at IS NULL
 RETURNING id, event_type, payload;
 ```
 
-このUPDATEで取得した行は、結果を登録してCOMMITするまでロックします。ここで `processed_at` に入れるのは仮の時刻です。
+このUPDATEで行をロックし、`processed_at` に仮の時刻を入れます。Workerが処理するのは **`RETURNING` で返ってきたイベントだけ** です。
 
-1. `UPDATE … RETURNING` で返ってきた行だけを処理する。
-2. 検証用の結果テーブルにイベントID、注文ID、金額を登録する。
-3. 取得した行の `processed_at` を処理終了時刻で一括更新し、結果と一緒にCOMMITする。
+今回は出荷依頼の代わりに、同じDBの結果テーブルにイベントID、注文ID、金額を記録します。最後に仮の時刻を実際の完了時刻に書き換え、処理結果と一緒にCOMMITします。
 
-処理の途中で例外が起きれば、最初のUPDATEも結果の登録もまとめてROLLBACKされます。取得できなかったIDは別途照会し、処理済みならスキップし、存在しなければ異常として扱います。
+[`READ COMMITTED` で同じ行へのUPDATEが競合した場合](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)、待っていたWorkerの動作は次のように分かれます。
 
-Workerでも `SKIP LOCKED` を使いたくなりますが、ロックされているだけで処理済みと判断するわけにはいきません。
+| 先に処理したWorker | `processed_at` | 待っていたWorker |
+|---|---|---|
+| COMMIT | 完了時刻が入る | 更新対象から外れるので、処理をスキップする |
+| ROLLBACK | NULLに戻る | その行を更新して処理を引き継ぐ |
 
-[`READ COMMITTED` で同じ行へのUPDATEが競合すると](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)、後から来たWorkerはもう一方の処理が終わるのを待ちます。
-先に処理を始めたWorkerがCOMMITすれば、待っていたWorkerが条件を判定し直す頃には、もう `processed_at` に時刻が入っています。ROLLBACKすれば、待っていたWorkerがその行を取得できます。
+`RETURNING` に含まれなかったIDは、Outboxを再検索して処理済みか確認します。該当する行がなければ異常として扱います。
 
 ロック待ちがタイムアウトした場合はWorkerをエラーで終了させ、SQSからの再配送を待ちます。
 
-:::message alert
-実際に出荷を依頼するなら、たとえばWorkerが `UPDATE … RETURNING` で未処理の行を `processing` に変更した時点で、いったんCOMMITする方法も考えられます。Dispatcherは処理中の行を飛ばし、Workerは自分が更新できた分だけ、トランザクションの外で出荷を依頼します。倉庫が依頼を受け付けたら、改めて処理済みにします。
-
-ただし、Workerが途中で落ちると `processing` のままなので、期限を設けて再取得できるようにしておきます。倉庫が依頼を受け付けた直後にWorkerが落ちることもあるので、倉庫側でもイベントIDなどで同じ依頼を判別し、二重出荷を防ぐ必要があります。
+:::message alert 実際に倉庫へ出荷を依頼する場合
+倉庫が依頼を受け付けた直後にWorkerが落ちることもあります。再試行で二重出荷しないよう、倉庫側でもイベントIDなどで同じ依頼を判別する必要があります。
 :::
 
 ### Dispatcherの再送とSQSの再配送
 
-Dispatcherがロックを解放してからWorkerがUPDATEするまでに、別のDispatcherが同じイベントIDを送ることがあります。この場合、SQSのメッセージIDは別々です。
+Dispatcherが同じイベントIDを再送すると、SQSは新しいメッセージIDを発行します。一方、SQSが同じメッセージを再配送するときは、メッセージIDも同じです。
 
-Dispatcherは、Workerがロックしている行を飛ばします。ただし、WorkerがROLLBACKすると、その行は再び送信対象に戻ります。
-
-今回試したのは、**SQSから同じメッセージが再配送される場合**です。Dispatcherからの再送を止め、WorkerがCOMMITする前と後で、それぞれ例外を起こしました。
+今回試したのは **SQSからの再配送** です。Dispatcherからの再送を止め、WorkerがCOMMITする前と後で、それぞれ例外を起こしました。どちらも約180秒後に同じメッセージIDで再受信し、受信回数が1から2に増えました。
 
 | 例外を起こしたタイミング | 再配送された件数（各2回の合計） | 再配送時のUPDATEの結果 |
 |---|---:|---|
 | 最初の結果を登録した後、COMMITする前 | 14件 | 14件を再取得し、結果を各1件確定 |
 | COMMITした後、Lambdaが応答する前 | 11件 | 取得は0件。既存の結果と完了時刻も変化なし |
 
-:::details SQSの再配送を確認したときの条件とバッチの内訳
+:::details 再配送の試験条件とバッチの内訳
 
-各試験ではSchedulerを無効にし、注文を10件ずつ登録しました。トリガーで起動したDispatcherの最初の検索結果が0件だったことを確認してから、注文とイベントをCOMMITしました。その後、手動でDispatcherを1回だけ起動しました。
-
-Workerのタイムアウトは30秒、[SQSの可視性タイムアウトは180秒](https://docs.aws.amazon.com/ja_jp/lambda/latest/dg/services-sqs-configure.html)です。部分バッチ応答は使っていないので、例外が発生すると[受信したバッチ全体が再配送の対象になります](https://docs.aws.amazon.com/ja_jp/lambda/latest/dg/services-sqs-errorhandling.html)。下の表で太字にしたのが、例外を起こしたバッチです。
+- 各試験は注文10件。Schedulerは無効。
+- トリガーで起動したDispatcherの検索結果が0件だったことを確認してからCOMMIT。その後、Dispatcherを手動で1回だけ起動。
+- Workerのタイムアウトは30秒、[SQSの可視性タイムアウトは180秒](https://docs.aws.amazon.com/ja_jp/lambda/latest/dg/services-sqs-configure.html)。
+- 部分バッチ応答は無効。[例外が起きたバッチ（太字）全体が再配送の対象](https://docs.aws.amazon.com/ja_jp/lambda/latest/dg/services-sqs-errorhandling.html)。
 
 | 例外を発生させた位置 | 初回の受信件数 | 再受信件数 | 再受信時のUPDATEで取得した件数 |
 |---|---|---|---:|
@@ -308,45 +342,33 @@ Workerのタイムアウトは30秒、[SQSの可視性タイムアウトは180�
 | COMMIT後・1回目 | 3 ＋ **7** | 1 ＋ 6 | 0 |
 | COMMIT後・2回目 | 6 ＋ **4** | 4 | 0 |
 
-約180秒後、同じメッセージIDで受信回数が1から2に増えました。最初の8件は6件と2件に分かれて戻ってきました。
-
-同じイベントを2回処理したら結果も2件残るように、結果テーブルのイベントIDには一意制約を付けていません。各試験で、注文IDと金額が一致する結果がイベントごとに1件ずつあることを確認しました。
-
 :::
 
-## Dispatcherが早く起動しすぎるとどうなるか
+二重登録があれば分かるように、結果テーブルのイベントIDには一意制約を付けていません。どの試験でも、注文IDと金額が一致する結果はイベントごとに1件ずつでした。
 
-先ほどはWorkerが失敗しても、SQSがもう一度メッセージを届けてくれました。そもそもSQSに届いていなかったらどうでしょうか。
+## DispatcherがCOMMIT前に検索を始めるとどうなるか
 
-`AFTER INSERT` の `AFTER` は、あくまでINSERTの後です。
-PostgreSQLでは [`AFTER` トリガーも、そのSQLを実行したトランザクションの一部](https://www.postgresql.org/docs/17/trigger-definition.html)なので、Lambdaを呼び出す時点では、注文もOutboxの行もまだCOMMITされていません。
+ここまでの再配送は、SQSがメッセージを受け付けていることが前提です。ところが、Dispatcherが正常に動いても、SQSに何も送られないことがあります。
 
-つまり、Dispatcherが早く動きすぎると、次のような順序になり得ます。
+`AFTER INSERT` の `AFTER` は、あくまでINSERTの後です。PostgreSQLでは [`AFTER` トリガーもトランザクションの一部](https://www.postgresql.org/docs/17/trigger-definition.html)なので、Lambdaを呼び出す時点では注文もイベントもまだCOMMITされていません。
 
-1. `orders` に注文を1件、`outbox` にイベントを1件INSERTする。
-2. トリガーからの通知でDispatcherが起動する。
-3. 別のDB接続から検索すると、まだ対象行が見えない。ほかに未完了行がなければ0件で走査が終わる。
-4. 書き込み側が注文とイベントをCOMMITする。
+今回の分離レベル（`READ COMMITTED`）では、Dispatcherが **SELECTを始めた時点** で未確定だったイベントは、検索中にCOMMITされてもそのSELECTでは見えません。
 
-検索結果が0件でも、Dispatcherはそのまま正常終了します。Lambdaからすれば再試行する理由がありませんし、SQSには再配送するメッセージがありません。
-
-ここでポイントになるのは、DispatcherがSELECTを始めた時点で、イベントがすでにCOMMITされていたかどうかです。今回の分離レベル（`READ COMMITTED`）では、検索中にCOMMITされても、そのSELECTでは新しい行を取得できません。
-
-このように、**通知を受けたDispatcherがCOMMIT前に検索を始めたために、後から確定したイベントが取り残される**ことを、ここではLost Wake-upと呼びます。
+ほかに未完了の行がなければ、Dispatcherは0件のまま正常終了します。Lambdaは再試行せず、SQSにも再配送できるメッセージがありません。こうして通知が空振りし、イベントだけがOutboxに取り残される現象を、ここでは **Lost Wake-up** と呼びます。
 
 ### COMMITの前に走査が終わる状況を作る
 
-実は、先ほどの251件のうち2件は、COMMITの応答より約82ms早くDispatcherの起動ログが出ていました。ところが、どちらも最初の検索でイベントを拾えています。Dispatcherの起動時刻だけでは、SELECTを始めたときに行が見えていたかどうかは分かりません。
+先ほどの251件のうち2件は、COMMITの応答より約80ms早くDispatcherの起動ログが出ていました。それでも、どちらも最初の検索でイベントを拾えています。起動時刻だけでは、SELECTを始めた時点で行が見えていたかは分かりません。
 
-そこで、検証用のテーブルを使って、検索が終わるまでCOMMITを待つことにしました。
+そこで、確実に空振りさせるため、Dispatcherが検索を終えるまで注文のCOMMITを待つことにしました。
 
-1. 書き込み側は注文とイベントをINSERTし、トランザクションを開いたままにする。
-2. Dispatcherは別のDB接続でOutboxを検索し、試験用テーブルに送信件数とリクエストIDを記録してCOMMITする。
-3. 書き込み側はその記録を読み、送信が0件だったことを確認してから、注文とイベントをCOMMITする。
+1. **書き込み側** が注文とイベントをINSERTし、トランザクションを開いたままにする。
+2. **Dispatcher** が別の接続でOutboxを検索し、試験用テーブルに送信件数とリクエストIDを記録してCOMMITする。
+3. **書き込み側** がその記録を読み、送信が0件だったことを確認してから、注文とイベントをCOMMITまたはROLLBACKする。
 
-書き込み側がOutboxに追加した行は、COMMITするまでDispatcherから見えません。一方、DispatcherがCOMMITした走査記録は、書き込み側の次のSELECTから見えます。[`READ COMMITTED` ではSQL文ごとにスナップショットを取り直す](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)ためです。
+[`READ COMMITTED` ではSQL文ごとにスナップショットを取り直します](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED)。そのため、書き込み側はトランザクションを開いたままでも、DispatcherがCOMMITした記録を次のSELECTで確認できます。
 
-:::details 走査の完了を確認するためのテーブルと検証コード
+:::details Dispatcherが検索結果を記録するテーブル
 
 ```sql
 CREATE TABLE poc.scans (
@@ -357,7 +379,11 @@ CREATE TABLE poc.scans (
 );
 ```
 
-走査記録を検索するためのIDは、書き込み側でINSERT前に決めておきたいところです。トリガーが通知IDを生成するのはINSERT時なので、試験時だけ通知に `probe` という試験IDを追加します。Dispatcherはこの `probe` の値を `poc.scans.wake_id` に記録します。
+試験時は、書き込み側でINSERT前に決めた試験ID（`probe`）を通知に追加します。Dispatcherはこの値を `poc.scans.wake_id` に記録します。
+
+:::
+
+:::details 書き込み側で検索の完了を待つコード
 
 ```python
 # 注文とOutboxのINSERT後、同じトランザクション内で実行
@@ -383,7 +409,7 @@ else:
 
 ### 同じ空振りでも、ROLLBACKとCOMMITで結果が変わる
 
-まず、Outboxに1文で10行INSERTし、Dispatcherの走査が終わるのを待ってからROLLBACKしました。SQSへの送信は0件で、DBには注文もイベントも処理結果も残りませんでした。
+まず、Outboxに1文で10行INSERTし、Dispatcherの走査が終わってからROLLBACKしました。SQSへの送信は0件で、DBには注文もイベントも処理結果も残りませんでした。
 
 :::details INSERTした行数と文の数を変えたときの通知回数
 
@@ -395,51 +421,47 @@ else:
 | 10行を1文でINSERTしてROLLBACK | 1回 | 0件 |
 | 5行ずつ2文でINSERTしてROLLBACK | 2回 | 0件 |
 
-1文で10行INSERTしたときは走査の完了を待ってから、2文で5行ずつINSERTしたときは走査の完了を待たずにROLLBACKしました。取り消した計40件について、注文、イベント、処理結果はいずれも残りませんでした。
+2文に分けた場合は、走査の完了を待たずにROLLBACKしました。取り消した計40件の注文、イベント、処理結果は、いずれもDBに残りませんでした。
 
 :::
 
-今度は1件だけ登録し、同じように走査が終わるのを待ってからCOMMITしました。
+今度は1件だけ登録し、走査が終わってからCOMMITしました。別の接続でDBを確認すると、**注文は1件、Outboxに未完了の行が1件、処理結果は0件** でした。
 
-別の接続でDBを確認すると、**注文は1件、Outboxに未完了の行が1件、処理結果は0件**。イベント自体は残っています。ただ、この後に誰もOutboxを読みに来なければ、いつまで待ってもイベントIDはSQSに送られません。
+Dispatcherは正常終了し、SQSは空です。そこだけ見ると、そもそも注文が入っていないときと区別がつきません。Outboxには、配送が終わっていない注文の記録が残っていました。
 
 ## EventBridge Schedulerから同じDispatcherを起動して回収する
 
-次の注文が入れば、その通知をきっかけに先ほどの1件を拾えます。困るのは、これがその日の最後の注文だったときです。次の注文は明日の朝かもしれません。
+次の注文が入れば、その通知で先ほどの1件を拾えます。困るのは、これが **その日の最後の注文** だったときです。
 
-未完了のイベントを探してそのIDをSQSに送るのは、もともとDispatcherの仕事です。
+そこで、[EventBridge Schedulerから同じDispatcherを定期的に起動する](https://docs.aws.amazon.com/ja_jp/lambda/latest/dg/with-eventbridge-scheduler.html)ようにしました。実行間隔は `rate(1 minute)`、フレックスタイムウィンドウはオフです。検証の効率化のために短周期にしています。また、起動元をログで区別するため、入力に `{"source":"scheduler"}` を指定しました。
 
-注文が入らない間も **ときどき同じDispatcherを呼び出せば**、この1件のために別のプロセスを常駐させずに済みそうです。
-
-そこで、[EventBridge Schedulerのターゲットに同じDispatcherを指定](https://docs.aws.amazon.com/ja_jp/lambda/latest/dg/with-eventbridge-scheduler.html)しました。試験では `rate(1 minute)` でフレックスタイムウィンドウをオフにし、起動元をログで区別するために `{"source":"scheduler"}` を渡しています。
-
-先ほどのイベントがOutboxに未完了のまま残っているのを確認して、Schedulerを有効にしました。あとは新しい注文も入れず、Dispatcherを手動で起動することもせずに待ちます。
+未完了のイベントが残っていることを確認してからSchedulerを有効にしました。新しい注文の登録も、Dispatcherの手動起動もせずに待ちます。
 
 ![通常試行ではCOMMIT応答の325ms後に走査を終え、送信は1件。強制再現では応答の39ms前に走査が0件で終わり、Schedulerによる再走査を経て48,069ms後に処理が完了した。](/images/rds-aws-lambda-transactional-outbox/delivery-timeline.png)
 
-右側の例では、COMMIT応答から47.598秒後にScheduler経由でDispatcherが起動し、そこから約471msでWorkerが結果を確定しました。
+図の左側は通常の試行です。COMMIT応答から322ms後にSQSへの送信に成功し、543ms後にWorkerが結果を確定しました。
 
-**4回とも、DBからの通知で取りこぼしたイベントを、Schedulerによる定期起動で回収できました。**
+右側では最初の検索が空振りし、COMMIT応答から47.598秒後にSchedulerがDispatcherを起動しました。そこから約471msでWorkerが結果を確定しました。
 
-この4件は通常の251件とは別に、わざと取りこぼしたものです。自然に起こる頻度や、Schedulerを常時有効にした場合の待ち時間の上限は分かりません。
+**4回とも、Schedulerによる定期起動でイベントを回収できました。**
 
-結局、定期的にSELECTすることにはなりました。ただ、DBからの通知でイベントを拾えれば、次の定期実行を待たずに配送できます。
+この4件は通常の251件とは別に、意図的に空振りさせたものです。自然に起こる頻度や、Schedulerを常時有効にした場合の待ち時間の上限は分かりません。
 
-では、Schedulerで何分おきにDispatcherを起動するか。**その日の最後の1件を取りこぼしたときに、どれくらい待てるか** が、間隔を決める目安になりそうです。
+結局、定期的にSELECTすることにはなりました。ただ、DBからの通知で拾えたイベントは、次の定期実行を待たずに配送できます。実行間隔を決める目安は、**その日の最後の1件を取りこぼしたときに、どれくらい待てるか** です。
 
 ### Scheduler as a Ticker
 
-以前、DjangoでAPSchedulerを使っていた頃、予定時刻になってもジョブが動かないことがたびたびあり、ずいぶん悩みました。原因を追いたくても、そもそも動いていないジョブのログは残りません。
+以前、DjangoでAPSchedulerを使っていた頃、予定どおりにジョブが動かなくて困ったことがあります。それ以来、Schedulerが止まっても処理を再開できるようにしたいと考えています。
 
-同じ頃に使っていたQuartzの印象はよかったのですが、どのSchedulerを使うにせよ、**そもそもSchedulerは止まり得る**という前提で設計したいと思うようになりました。
+今回の構成なら、1分おきの定期実行が10分止まっても、抜けた10回分を順に実行し直す必要はありません。Dispatcherを手動で起動すれば、Outboxに残っている未完了のイベントから処理を再開できます。
 
-たとえば、1分周期のSchedulerが10分止まっても、抜けた10回分を順に実行し直す必要はありません。原因を調べながら、Dispatcherを手動で起動して残った注文を回収できます。定期起動の仕組みを入れ替えても、処理の中身は変わりません。
-
-何を処理するかはDispatcherに任せて、Schedulerは定期的にきっかけを作ることに徹する。個人的にこれを **Scheduler as a Ticker** と呼んでいます。
+何を処理するかはDispatcherに任せ、Schedulerは定期的にきっかけを作ることに徹する。個人的にこれを **Scheduler as a Ticker** と呼んでいます。
 
 ## この方式を使うとしたら
 
-Lost Wake-upを再現したとき、Lambdaにはエラーがなく、SQSにもメッセージはありませんでした。運用するなら、**一番古い未完了のイベントが、何分前からOutboxに残っているか** を見ておきたいです。
+### 未完了のイベントがどれだけ滞留しているかを監視する
+
+Lost Wake-upは、Lambdaのエラー数やSQSのメッセージ数だけでは検知できません。私なら、Outboxの **未完了の件数と、最も古い未完了イベントの経過時間** を監視します。
 
 :::details 未完了の件数と最も古い行の経過時間を調べるSQL
 
@@ -454,25 +476,33 @@ WHERE processed_at IS NULL;
 
 :::
 
-このSELECTでは、Workerがロックして処理している行もCOMMITまでは未完了に見えます。滞留が長引いたら、同じイベントIDがSQSに送られたか、Workerが受け取ったかをログで追います。
+Workerが処理中の行も、COMMITまでは未完了に見えます。また、Outboxの行だけでは、SQSへの送信前か、送信済みでWorkerの処理を待っているのかは分かりません。
 
-SQSのデッドレターキューにメッセージが移っても、Outboxの行が未完了のままなら、Dispatcherは次の走査で同じイベントIDを再び送信対象にします。
+滞留が長引いたら、次の順にログを追います。
 
-今回のPoCでは、Dispatcherが1回の起動で走査する範囲を最大50ページ（500件）に制限しています。そのため、処理に失敗し続けるイベントが大量に滞留すると、後続のイベントにたどり着けなくなる可能性があります。
+1. OutboxのイベントIDを使って、Dispatcherの送信ログを探す。
+2. SQSが返したメッセージIDを使って、Workerが受信したか、処理結果をCOMMITしたかを確認する。
 
-こうしたイベントの隔離については、今回の検証対象から外しています。
+:::message warning デッドレターキューに移っても再送は止まらない
+SQSのメッセージがデッドレターキューに移っても、Outboxの行が未完了なら、Dispatcherは同じイベントIDを再び送信対象にします。
+:::
+
+今回のPoCでは、Dispatcherが1回の起動で走査する範囲を最大50ページ（500件）に制限しています。失敗し続けるイベントが先頭にたまると、後続のイベントにたどり着けなくなる可能性があります。こうしたイベントの隔離は未検証です。
+
+### 倉庫のAPIを呼び出す場合
+
+出荷依頼の応答を待つ間は、DBのロックを解放しておきたいところです。今回は未検証ですが、処理中の状態を設ける方法が考えられます。
+
+1. Workerが未処理の行を `processing` に更新し、COMMITする。Dispatcherは処理中の行を飛ばす。
+2. Workerが自分で更新した分だけ、トランザクションの外で出荷を依頼する。
+3. 倉庫が依頼を受け付けたら処理済みにする。
+
+Workerが途中で落ちた場合に備え、`processing` には期限を設けて再取得できるようにします。
+
+### アプリケーションからDispatcherを呼ぶ選択肢
 
 すべての書き込み元を変更できるなら、アプリケーションからCOMMIT後にDispatcherを呼ぶ方法もあります。INSERT中の応答待ちとCOMMIT前の空振りを避けられますし、COMMIT直後にアプリケーションが落ちても、定期起動で回収できます。
 
 ## おわりに
 
-今回は、Outboxにイベントを書き込んだタイミングで、RDS for PostgreSQLの `aws_lambda` 拡張からLambdaを呼び出してみました。
-
-1件ずつ登録した251件は、すべてDBからの通知だけで配送できました。
-
-早く見に来てほしくてLambdaを呼んだのに、早く来すぎるとまだ行が見えない、というのが面白いところです。
-その場合もEventBridge Schedulerから同じDispatcherを呼べば回収できたので、Outboxを読むためだけにプロセスを常駐させずに済みました。
-
-ただ、注文を書き込むトランザクションの所要時間は、中央値で約12msから約61msに延びました。実際に使うとなると、ここはちょっと悩みます。
-
-今回は注文のたびにDBに接続し直していました。今度はコネクションプールを使って接続を再利用した場合に、この差がどれくらい残るのか試してみたいです。
+分散システムなんもわからん

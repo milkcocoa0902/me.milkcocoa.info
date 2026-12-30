@@ -16,11 +16,13 @@ export function mirrorNotice(slug, data) {
         `**初稿執筆日：${formatter.format(new Date(date))}**`,
         "",
         "記事内の情報は執筆時点のものです。",
+        "",
+        "個人ブログの記法に従っているため、Zennでは表示が崩れることがあります。その場合は、上記リンクから個人ブログをご覧ください。",
         ":::",
     ].join("\n");
 }
 
 export function stripMirrorNotice(content) {
     // Only remove the generated notice at the start, leaving other message blocks intact.
-    return content.replace(/^(?:[ \t]*\r?\n)*:::message\r?\nこの記事は\[個人ブログに掲載している記事\]\(https:\/\/me\.milkcocoa\.info\/articles\/[\w.-]+\)のミラーです。\r?\n\r?\n\*\*初稿執筆日：\d+年\d+月\d+日\*\*\r?\n\r?\n記事内の情報は執筆時点のものです。\r?\n:::(?:\r?\n|$)/, "");
+    return content.replace(/^(?:[ \t]*\r?\n)*:::message\r?\nこの記事は\[個人ブログに掲載している記事\]\(https:\/\/me\.milkcocoa\.info\/articles\/[\w.-]+\)のミラーです。\r?\n\r?\n\*\*初稿執筆日：\d+年\d+月\d+日\*\*\r?\n\r?\n記事内の情報は執筆時点のものです。\r?\n(?:\r?\n個人ブログの記法に従っているため、Zennでは表示が崩れることがあります。その場合は、上記リンクから個人ブログをご覧ください。\r?\n)?:::(?:\r?\n|$)/, "");
 }

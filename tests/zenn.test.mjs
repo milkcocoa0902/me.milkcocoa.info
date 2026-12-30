@@ -22,9 +22,14 @@ test("公開記事に日本時間の初稿日を付け、個人ブログでは�
     const first = updateNotice(header + body, slug);
     assert.equal(updateNotice(first, slug), first);
     assert.match(first, /初稿執筆日：2026年10月31日/);
+    assert.match(first, /個人ブログの記法に従っているため、Zennでは表示が崩れることがあります。/);
     assert.ok(first.includes(`${blogBase}k8s-upgrade)`));
     assert.equal(stripMirrorNotice(first.slice(header.length)), body);
     assert.equal(stripMirrorNotice(body), body);
+    const legacy = first.replace(/\n\n個人ブログの記法に従っているため、[^\n]+/, "");
+    assert.equal(stripMirrorNotice(legacy.slice(header.length)), body);
+    assert.equal(updateNotice(legacy, slug), first);
+    assert.equal(stripMirrorNotice(first.slice(header.length).replaceAll("\n", "\r\n")), body.replaceAll("\n", "\r\n"));
     const modified = first.replace("date:", "written_at: '2025-01-02'\ndate:");
     const updated = updateNotice(modified, slug);
     assert.match(updated, /初稿執筆日：2025年1月2日/);
@@ -56,6 +61,7 @@ test("個人ブログでは既存のZennリンクもカードもローカル記�
         const article = await getArticle(slug);
         assert.ok(article.content.length > 0);
         assert.doesNotMatch(article.content, /初稿執筆日/);
+        assert.doesNotMatch(article.content, /Zennでは表示が崩れる/);
     }
     const url = `${zennBase}ktor_application_01`;
     const html = await renderArticle({content: `[前回](${url}#part)\n\n${url}\n\n/articles/ktor_application_01\n\n\`${url}\``});
