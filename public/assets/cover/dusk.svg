@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 420" width="760" height="420">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#202d41"/>
+      <stop offset=".48" stop-color="#536678"/>
+      <stop offset=".78" stop-color="#ba9990"/>
+    </linearGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#f7d6ac" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#edba9f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#344659"/>
+      <stop offset="1" stop-color="#597181"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#607889"/>
+      <stop offset=".4" stop-color="#354e62"/>
+      <stop offset="1" stop-color="#1b2b3b"/>
+    </linearGradient>
+    <path id="pine" d="M-1 0v-12l-12 3 6-8-4 1 7-10-5 1 6-10-4 2 5-10-3 1 5-18 5 18-3-1 5 10-4-2 6 11-4-2 6 11-4-2 6 8-12-3V0Z"/>
+    <g id="grove">
+      <use xlink:href="#pine" transform="translate(0) scale(.6 .7)"/>
+      <use xlink:href="#pine" transform="translate(9) scale(.5 .55)"/>
+      <use xlink:href="#pine" transform="translate(17) scale(.7 1)"/>
+      <use xlink:href="#pine" transform="translate(26) scale(.5 .64)"/>
+      <use xlink:href="#pine" transform="translate(34) scale(.7 .85)"/>
+      <use xlink:href="#pine" transform="translate(45) scale(.7 .58)"/>
+      <use xlink:href="#pine" transform="translate(51) scale(.7 .74)"/>
+    </g>
+    <path id="star" d="M0-4 1-1 4 0 1 1 0 4-1 1-4 0-1-1Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h760v420H0z"/>
+  <ellipse fill="url(#haze)" cx="554" cy="225" rx="319" ry="208"/>
+  <g fill="#ffefce">
+    <circle cx="553" cy="109" r="31"/>
+    <use xlink:href="#star" x="313" y="87"/>
+    <use xlink:href="#star" x="680" y="53"/>
+    <use xlink:href="#star" x="450" y="45"/>
+    <path stroke="#fff5de" stroke-linecap="round" stroke-width="1.8" d="M185 67h0m80 76h0m78-107h0m38 65h0m21-30h0m61 57h0m52-92h0m96 35h0m78 28h0m36-74h0"/>
+    <path stroke="#fff" stroke-linecap="round" opacity=".7" d="M235 44h0m40 60h0m23-85h0m46 115h0m15-63h0m38-46h0m7 123h0m15-30h0m13-24h0m31-20h0m22-55h0m6 86h0m48-50h0m42-9h0m16-28h0m2 94h0m26-79h0m24 47h0m-22 56h0m45-11h0m41-56h0m24 43h0"/>
+  </g>
+  <g fill="#eccab3" opacity=".27">
+    <path d="m333 166 39-3 25-6 40-1 15-4 43 1 16 5 41 2-28 3z"/>
+    <path d="m561 143 51-6 23 1 22-6 58 2 45-5v7l-84 4zM454 178l42-4 84 1z"/>
+  </g>
+  <!-- Distant ranges -->
+  <path fill="#637381" d="M0 235 212 151 325 217 383 185 406 194 462 164 479 171 490 170 529 193 560 206 588 194 605 195 657 165 680 171 748 146 760 156V311H0Z"/>
+  <path fill="#a5a0a0" opacity=".6" d="m462 164 17 7 11-1 39 23-40-16-6 5-13-9-15 7-15-4zM657 165l23 6 14-5-16 16-10-5-25 6z"/>
+  <path fill="url(#ridge)" d="M0 246 200 206 255 154 280 162 301 147 326 165 348 163 377 181 414 205 441 218 481 223 509 241 543 250 588 225 622 212 672 183 686 179 718 153 760 134V318H0Z"/>
+  <path fill="#2c4053" d="m760 134-42 19-32 26-14 4-50 29-34 13-45 25-34-9 49 34 59-12 65-34 78-22Z"/>
+  <path fill="#283d51" d="M0 139 226 151 303 199 342 210 370 209 411 231 436 238 448 253 496 261 551 284 632 264 760 190V310H0Z"/>
+  <path fill="#233549" d="M760 177 677 213 652 236 610 246 573 266 541 274 508 298H760Z"/>
+  <path fill="url(#water)" d="M0 294h760v126H0z"/>
+  <g stroke-linecap="round" fill="none">
+    <path stroke="#b3bdbe" opacity=".35" d="M403 304h81m-33 15h23m-101 13h72m172-23h76m-205 30h35m-93 9h24m17 19h126m-136 12h28m-86-27h50m-14-38h20m-5 10h44"/>
+    <path stroke="#fbd3ab" stroke-width="1.6" opacity=".72" d="M542 299h23m-19 4h10m-21 4h26m-12 5h24m-35 4h18m-10 5h16m-30 7h46m-25 7h12m-39 6h24m-13 8h35m-23 11h18"/>
+  </g>
+  <!-- Forested shores and a cabin -->
+  <g fill="#1b2c3e">
+    <path d="M0 220 238 228 351 252 398 270 475 286 517 298H0ZM760 221 693 249 656 255 610 279 561 294H760Z"/>
+    <use xlink:href="#grove" transform="translate(355 271) scale(.74)"/>
+    <use xlink:href="#grove" transform="translate(391 280) scale(.68)"/>
+    <use xlink:href="#grove" transform="translate(423 289) scale(.6)"/>
+    <use xlink:href="#grove" transform="translate(450 294) scale(.43)"/>
+    <use xlink:href="#grove" transform="translate(469 297) scale(.38)"/>
+    <use xlink:href="#grove" transform="translate(588 291) scale(.5)"/>
+    <use xlink:href="#grove" transform="translate(613 281) scale(.7)"/>
+    <use xlink:href="#grove" transform="translate(647 269) scale(.9)"/>
+    <use xlink:href="#grove" transform="translate(690 258) scale(1.3)"/>
+  </g>
+  <g fill="#101e2b">
+    <path d="M760 273 716 279 669 289 638 305 606 311 580 317H760ZM0 192 278 231 339 282 396 306 443 312 478 319H0Z"/>
+    <use xlink:href="#grove" transform="translate(326 303) scale(1.35)"/>
+    <use xlink:href="#grove" transform="translate(387 313) scale(.85)"/>
+    <use xlink:href="#grove" transform="translate(421 318) scale(.5)"/>
+    <use xlink:href="#grove" transform="translate(696 300) scale(1.55)"/>
+    <use xlink:href="#pine" transform="translate(618 313) scale(.68)"/>
+    <use xlink:href="#pine" transform="translate(630 307) scale(.92)"/>
+    <path d="M637 306v-23l14-21h34l15 22v24z"/>
+  </g>
+  <path fill="#433c39" d="M639 304v-20l12-18 13 18v20z"/>
+  <path stroke="#978677" stroke-width="2" d="m632 286 19-25h35l17 25h-34l-18-25" fill="#263545"/>
+  <path fill="#ffd195" d="M645 287h5v10h-5zm8 0h5v10h-5zm-4-10h4v5h-4zm23 13h5v6h-5zm8 0h5v6h-5z"/>
+  <path stroke="#edbd85" opacity=".55" stroke-width="2" d="M639 322h21m9 0h16m-38 5h18m4 4h12m-42 4h16m-7 7h21m-33 10h32"/>
+  <g fill="#101b28">
+    <path d="M0 288 240 291 347 335 398 354 447 360 507 390 558 399 642 363 675 359 760 328V420H0Z"/>
+    <use xlink:href="#grove" transform="translate(231 357) scale(2.65)"/>
+    <use xlink:href="#pine" transform="translate(352 356) scale(2.1 2.9)"/>
+    <use xlink:href="#grove" transform="translate(364 372) scale(1.23)"/>
+    <use xlink:href="#grove" transform="translate(410 385) scale(.84)"/>
+    <use xlink:href="#grove" transform="translate(449 397) scale(.66)"/>
+    <use xlink:href="#grove" transform="translate(566 408) scale(.73)"/>
+    <use xlink:href="#grove" transform="translate(597 389) scale(1.08)"/>
+    <use xlink:href="#grove" transform="translate(647 374) scale(1.28)"/>
+    <use xlink:href="#pine" transform="translate(718 369) scale(1.68 2.1)"/>
+    <use xlink:href="#pine" transform="translate(750 369) scale(2.5 3.3)"/>
+  </g>
+</svg>
