@@ -67,18 +67,14 @@ export const ArticleToc: React.FC<ArticleTocProps> = ({ items }) => {
   };
 
   return (
-    <nav aria-label="目次" className="w-full lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto relative z-[2001]">
+    <nav aria-label="目次" className="w-full lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
       {/* モバイル用: details/summaryを使用 */}
       <div className="lg:hidden">
-        <details className="rounded-sm border border-slate-700/80 bg-slate-900/95 backdrop-blur-md overflow-hidden group">
+        <details className="rounded-xl border border-slate-800 bg-slate-900/95 backdrop-blur-md overflow-hidden group">
           <summary 
-            className="flex items-center justify-between px-3.5 py-2.5 cursor-pointer list-none touch-manipulation font-mono text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-300"
+            className="flex items-center justify-between px-3.5 py-2.5 cursor-pointer list-none touch-manipulation text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-300"
           >
-            <span className="flex items-center gap-1.5 font-bold text-teal-300">
-              <span aria-hidden="true" className="text-slate-500">[</span>
-              <span>Table of Contents</span>
-              <span aria-hidden="true" className="text-slate-500">]</span>
-            </span>
+            <span className="font-semibold text-slate-100">目次</span>
             <span className="text-slate-400 p-1" aria-hidden="true">
               <RiMenuUnfoldLine className="group-open:hidden" size={20} aria-hidden="true" />
               <RiMenuFoldLine className="hidden group-open:block" size={20} aria-hidden="true" />
@@ -93,7 +89,7 @@ export const ArticleToc: React.FC<ArticleTocProps> = ({ items }) => {
                 <a
                   href={`#${item.id}`}
                   onClick={handleLinkClick}
-                  className={`block rounded-xs transition-colors duration-150 hover:text-teal-300 py-1 px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 ${
+                  className={`block wrap-anywhere rounded-md transition-colors duration-150 hover:text-teal-300 py-1 px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 ${
                     activeId === item.id
                       ? "bg-teal-950/50 text-teal-300 font-semibold border-l-2 border-teal-400"
                       : "text-slate-400"
@@ -108,16 +104,9 @@ export const ArticleToc: React.FC<ArticleTocProps> = ({ items }) => {
       </div>
 
       {/* デスクトップ用: 常に表示 */}
-      <div className="hidden lg:block rounded-sm border border-slate-700/80 bg-slate-900/55 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-800/90 bg-slate-950/60 px-3.5 py-1.5 font-mono text-xs">
-          <span className="flex items-center gap-1.5 font-medium text-teal-300">
-            <span aria-hidden="true" className="text-slate-500">[</span>
-            <span>Table of Contents</span>
-            <span aria-hidden="true" className="text-slate-500">]</span>
-          </span>
-          <span aria-hidden="true" className="text-[11px] text-slate-400">
-            {items.length}h
-          </span>
+      <div className="hidden lg:block rounded-xl border border-slate-800 bg-slate-900 overflow-hidden">
+        <div className="border-b border-slate-800 px-5 py-3.5 text-sm">
+          <span className="font-semibold text-slate-100">目次</span>
         </div>
         <ul className="p-3.5 space-y-1.5 text-sm">
           {items.map((item) => (
@@ -127,7 +116,7 @@ export const ArticleToc: React.FC<ArticleTocProps> = ({ items }) => {
             >
               <a
                 href={`#${item.id}`}
-                className={`block rounded-xs transition-colors duration-150 hover:text-teal-300 py-1 px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 ${
+                className={`block wrap-anywhere rounded-md transition-colors duration-150 hover:text-teal-300 py-1 px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 ${
                   activeId === item.id
                     ? "bg-teal-950/50 text-teal-300 font-semibold border-l-2 border-teal-400"
                     : "text-slate-400"

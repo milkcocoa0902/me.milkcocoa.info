@@ -6,7 +6,7 @@ import {ArticleCard} from '../../_components/articleCard'
 import {Metadata} from "next";
 import PageNavigation from "../../_components/pageNavigation";
 import {notFound} from "next/navigation";
-import { CommandPrompt } from "@/app/_common/tui";
+import {CommandPrompt} from "@/app/_common/commandPrompt";
 
 type ArticleListPageProps = {
     params: Promise<{
@@ -78,15 +78,12 @@ export default async function Articles({ params }: ArticleListPageProps) {
     return (
         <div className="my-6 space-y-6 text-slate-100 sm:my-8">
             <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                <CommandPrompt
-                    command={`ls -lt ~/articles --page=${page}`}
-                    path="~/articles"
-                    showCaret
-                    as="h1"
-                    title="Articles"
-                />
+                <div>
+                    <CommandPrompt command="ls ~/articles" />
+                    <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Articles</h1>
+                </div>
                 <p className="m-0 font-mono text-xs text-slate-400">
-                    total {articles.totalCount} entries | page {page}/{totalPage}
+                    {articles.totalCount} 件中 {(page - 1) * PAGE_LIMIT + 1}–{Math.min(page * PAGE_LIMIT, articles.totalCount)} 件
                 </p>
             </header>
             <ul className="grid gap-4 lg:grid-cols-2" role="list">

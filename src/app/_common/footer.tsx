@@ -28,15 +28,15 @@ const socialLinks: SocialLink[] = [
 
 export function Footer() {
     return (
-        <footer className="mt-auto border-t border-slate-800 bg-[#020e1f] text-slate-200">
-            <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4 lg:px-6">
+        <footer className="mt-auto border-t border-slate-800 text-slate-200">
+            <div className="mx-auto flex max-w-[1248px] flex-col gap-3 px-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
                 <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-xs sm:justify-start">
                     <nav aria-label="ソーシャルリンク">
-                        <ul className="flex items-center gap-1.5">
+                        <ul className="flex items-center gap-5">
                             {socialLinks.map((socialLink) => (
                                 <li key={socialLink.url}>
                                     <a
-                                        className="inline-flex min-h-9 items-center gap-1.5 rounded-xs border border-slate-800 bg-slate-900/70 px-2.5 py-1 font-mono text-xs text-slate-200 no-underline transition-colors hover:border-teal-400/60 hover:bg-slate-800 hover:text-teal-200"
+                                        className="inline-flex min-h-9 items-center gap-1.5 text-sm text-slate-300 transition-colors hover:text-teal-200"
                                         href={socialLink.url}
                                         target="_blank"
                                         rel="noopener noreferrer"

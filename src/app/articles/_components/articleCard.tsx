@@ -1,6 +1,7 @@
+import {FiArrowRight} from "react-icons/fi";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TuiBadge, TuiPanel } from "@/app/_common/tui";
+import {Panel, Tag} from "@/app/_common/panel";
 import { formatArticleDate } from "@/lib/articleDate";
 
 type ArticleCardProps = {
@@ -31,31 +32,30 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
         <article className="h-full">
             <Link
                 href={`/articles/${slug}`}
-                className="block h-full no-underline rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
+                className="block h-full no-underline rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
             >
-                <TuiPanel
-                    decorativeHeader
-                    title={`${slug}.md`}
-                    meta="md"
+                <Panel
                     interactive
                     className="flex h-full flex-col"
                     bodyClassName="flex flex-1 flex-col gap-3 p-4 sm:p-5"
                 >
                     <div className="flex w-full items-start gap-3.5">
                         <span
-                            className="flex h-13 w-13 shrink-0 items-center justify-center rounded-xs border border-slate-800 bg-slate-950/70 text-3xl leading-none"
+                            className="flex h-13 w-13 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-3xl leading-none"
                             aria-hidden="true"
                         >
                             {emoji ?? "📝"}
                         </span>
                         <div className="flex min-w-0 flex-1 flex-col">
-                            <h2 className="m-0 overflow-hidden text-base font-bold leading-snug text-slate-50 transition-colors group-hover:text-teal-200 line-clamp-2 sm:text-lg">
+                            <h2 className="m-0 overflow-hidden wrap-anywhere text-base font-bold leading-snug text-slate-50 transition-colors group-hover:text-teal-200 line-clamp-3 sm:text-lg">
                                 {title}
                             </h2>
 
-                            <p className="mt-1.5 mb-0 min-h-10 text-xs leading-relaxed text-slate-300 line-clamp-3 sm:text-sm">
-                                {caption || ""}
-                            </p>
+                            {caption && (
+                                <p className="mt-2 text-sm leading-relaxed text-slate-300 line-clamp-3">
+                                    {caption}
+                                </p>
+                            )}
                         </div>
                     </div>
 
@@ -63,14 +63,14 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
                         {tags.length ? (
                             <div className="flex w-full flex-wrap gap-1.5">
                                 {tags.slice(0, 3).map((tag) => (
-                                    <TuiBadge key={`${slug}-${tag}`} tone="cyan" prefix="#">
+                                    <Tag key={`${slug}-${tag}`}>
                                         {tag}
-                                    </TuiBadge>
+                                    </Tag>
                                 ))}
                                 {tags.length > 3 ? (
-                                    <TuiBadge tone="neutral">
+                                    <Tag>
                                         +{tags.length - 3}
-                                    </TuiBadge>
+                                    </Tag>
                                 ) : null}
                             </div>
                         ) : null}
@@ -79,12 +79,10 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
                             <time dateTime={published?.iso}>
                                 {published?.dateTime ?? published_at}
                             </time>
-                            <span aria-hidden="true" className="text-slate-500 transition-colors group-hover:text-teal-300">
-                                [read -&gt;]
-                            </span>
+                            <FiArrowRight aria-hidden="true" size={17} className="transition-colors group-hover:text-teal-300" />
                         </div>
                     </div>
-                </TuiPanel>
+                </Panel>
             </Link>
         </article>
     )

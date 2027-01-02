@@ -6,7 +6,7 @@ import {contactErrorMessages, prepareAttempt, submitContact, type ContactAttempt
 import {TurnstileWidget} from "./TurnstileWidget";
 
 const empty: ContactFields = {name: "", email: "", message: ""};
-const inputClass = "mt-2 min-h-12 w-full rounded-xs border border-slate-500 bg-slate-950 px-3 py-2 text-base text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 aria-invalid:border-rose-400 disabled:opacity-60";
+const inputClass = "mt-2 min-h-12 w-full rounded-lg border border-slate-500 bg-slate-950 px-3 py-2 text-base text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300 aria-invalid:border-rose-400 disabled:opacity-60";
 
 function CharacterCounter({id, value, limit}: {id: string; value: string; limit: number}) {
     const count = Array.from(value).length;
@@ -86,12 +86,12 @@ export function ContactForm({siteKey = ""}: {siteKey?: string}) {
     }
 
     return <form ref={form} action={CONTACT_PATH} method="post" onSubmit={submit} noValidate aria-busy={sending} className="space-y-6">
-        {!canSend && <p className="rounded-xs border border-amber-400/50 bg-amber-950/20 p-4 text-sm leading-7 text-amber-100">
+        {!canSend && <p className="rounded-lg border border-amber-400/50 bg-amber-950/20 p-4 text-sm leading-7 text-amber-100">
             Turnstile のサイトキーが未設定のため、送信前の確認を表示できません。現在は <a className="break-all underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> へご連絡ください。
         </p>}
         <noscript><p>フォームの送信にはJavaScriptが必要です。メールでもお問い合わせいただけます。</p></noscript>
         <fieldset disabled={sending} className="min-w-0 space-y-6">
-            <legend className="mb-4 font-mono text-sm text-slate-300">お問い合わせ内容（すべて必須）</legend>
+            <legend className="mb-4 text-sm text-slate-300">お問い合わせ内容（すべて必須）</legend>
             <div>
                 <label htmlFor="contact-name" className="block font-semibold">お名前／組織名</label>
                 <input id="contact-name" name="name" autoComplete="name" required maxLength={CONTACT_LIMITS.name * 2}
@@ -126,7 +126,7 @@ export function ContactForm({siteKey = ""}: {siteKey?: string}) {
         </section>
         {canSend && <TurnstileWidget siteKey={siteKey} resetCounter={resetCounter} onToken={onToken} onError={onTurnstileError} />}
         <button type="submit" disabled={!canSend || sending}
-            className="min-h-12 rounded-xs border border-teal-400 bg-teal-950 px-5 py-3 font-semibold text-teal-100 hover:bg-teal-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-300 disabled:cursor-not-allowed disabled:opacity-50">
+            className="min-h-12 rounded-lg bg-teal-300 px-5 py-3 font-semibold text-slate-950 hover:bg-teal-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-300 disabled:cursor-not-allowed disabled:opacity-50">
             {sending ? "送信中…" : "相談を送信する"}
         </button>
         <div role="status" aria-live="polite" aria-atomic="true" className="space-y-2 break-words text-sm leading-7">

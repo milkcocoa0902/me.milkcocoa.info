@@ -2,8 +2,8 @@ import {Metadata} from "next";
 
 import * as openpgp from "openpgp";
 import {readFileSync} from "fs";
-import {FaKey} from "react-icons/fa";
-import { CommandPrompt, TuiPanel } from "@/app/_common/tui";
+import {Panel} from "@/app/_common/panel";
+import {CommandPrompt} from "@/app/_common/commandPrompt";
 
 export async function generateMetadata(): Promise<Metadata> {
     const description = 'milkcocoaの公開GPG鍵、鍵ID、フィンガープリント。';
@@ -52,40 +52,31 @@ export default async function GPGKey() {
 
     return (
         <article className="my-6 space-y-6 text-slate-100 sm:my-8">
-            <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <CommandPrompt
-                    command="gpg --list-keys --with-fingerprint milkcocoa0902"
-                    path="~/gpg"
-                    showCaret
-                    as="h1"
-                    title="Public GPG Key"
-                />
-                <div className="inline-flex w-fit items-center gap-2 rounded-xs border border-teal-400/40 bg-teal-950/40 px-3 py-1.5 font-mono text-xs text-teal-200">
-                    <FaKey aria-hidden="true" className="text-teal-300" />
-                    <span>PGP PUBLIC KEY BLOCK</span>
-                </div>
+            <header>
+                <CommandPrompt command="gpg --list-keys" />
+                <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Public GPG Key</h1>
             </header>
 
             <div className="grid gap-4 lg:grid-cols-2">
                 <section aria-labelledby="gpg-key-id">
-                    <TuiPanel title="key_id" meta="hex" className="h-full">
-                        <h2 id="gpg-key-id" className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <Panel className="h-full">
+                        <h2 id="gpg-key-id" className="text-base font-semibold text-slate-200">
                             鍵ID (Key ID)
                         </h2>
-                        <div className="mt-2 rounded-xs border border-slate-800 bg-slate-950/80 px-3.5 py-2.5">
+                        <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3.5 py-2.5">
                             <code className="block overflow-x-auto font-mono text-sm font-bold text-teal-300 sm:text-base">
                                 {keyId}
                             </code>
                         </div>
-                    </TuiPanel>
+                    </Panel>
                 </section>
 
-                <section aria-labelledby="gpg-user-id">
-                    <TuiPanel title="uid" meta="obfuscated" className="h-full">
-                        <h2 id="gpg-user-id" className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <section className="min-w-0" aria-labelledby="gpg-user-id">
+                    <Panel className="h-full">
+                        <h2 id="gpg-user-id" className="text-base font-semibold text-slate-200">
                             ユーザID (User ID)
                         </h2>
-                        <div className="mt-2 flex flex-row overflow-x-auto rounded-xs border border-slate-800 bg-slate-950/80 px-3.5 py-2.5 font-mono text-sm font-bold text-slate-100 sm:text-base">
+                        <div className="mt-2 flex flex-row overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/80 px-3.5 py-2.5 font-mono text-sm font-bold text-slate-100 sm:text-base">
                             {scrambledUserId.map((obj) => (
                                 <span
                                     className="p-0 whitespace-pre"
@@ -96,34 +87,29 @@ export default async function GPGKey() {
                                 </span>
                             ))}
                         </div>
-                    </TuiPanel>
+                    </Panel>
                 </section>
             </div>
 
             <section aria-labelledby="gpg-fingerprint">
-                <TuiPanel title="fingerprint" meta="sha1/v4">
-                    <h2 id="gpg-fingerprint" className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <Panel>
+                    <h2 id="gpg-fingerprint" className="text-base font-semibold text-slate-200">
                         指紋 (Fingerprint)
                     </h2>
-                    <div className="mt-2 rounded-xs border border-slate-800 bg-slate-950/80 px-3.5 py-2.5">
+                    <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3.5 py-2.5">
                         <pre className="m-0 overflow-x-auto p-0 font-mono text-sm font-bold text-cyan-200 sm:text-base" tabIndex={0}>
                             <code>{fingerprint}</code>
                         </pre>
                     </div>
-                </TuiPanel>
+                </Panel>
             </section>
 
             <section aria-labelledby="gpg-armored-key">
-                <CommandPrompt
-                    command={`gpg --armor --export ${keyId}`}
-                    path="~/gpg"
-                    className="mb-3"
-                />
-                <TuiPanel title="public_key.asc" meta="ascii-armored">
-                    <h2 id="gpg-armored-key" className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <Panel>
+                    <h2 id="gpg-armored-key" className="text-base font-semibold text-slate-200">
                         公開鍵 (Armored Public Key)
                     </h2>
-                    <div className="mt-2 rounded-xs border border-slate-800 bg-slate-950/90 p-3.5">
+                    <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950/90 p-3.5">
                         <pre
                             className="m-0 max-h-[32rem] overflow-auto whitespace-pre-wrap break-all p-0 font-mono text-xs leading-relaxed text-slate-200 sm:text-sm"
                             tabIndex={0}
@@ -131,7 +117,7 @@ export default async function GPGKey() {
                             <code>{key.armor()}</code>
                         </pre>
                     </div>
-                </TuiPanel>
+                </Panel>
             </section>
         </article>
     );
