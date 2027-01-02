@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TuiBadge, TuiPanel } from "@/app/_common/tui";
+import { formatArticleDate } from "@/lib/articleDate";
 
 type ArticleCardProps = {
     slug: string,
@@ -10,12 +11,6 @@ type ArticleCardProps = {
     published_at?: string,
     emoji?: string | null
     borderRadius?: number
-}
-
-function convertToDateString(date: Date) {
-    const [y, mo, d] = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    const [h, min] = [date.getHours(), date.getMinutes()]
-    return `${y}-${mo.toString().padStart(2,'0')}-${d.toString().padStart(2,'0')} ${h.toString().padStart(2,'0')}:${min.toString().padStart(2,'0')}`
 }
 
 export const ArticleCard: React.FC<ArticleCardProps> = ({
@@ -30,9 +25,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
         notFound()
     }
 
-    const date = new Date(published_at);
-    const validDate = !Number.isNaN(date.getTime());
-    const formattedDate = validDate ? convertToDateString(date) : published_at;
+    const published = formatArticleDate(published_at);
 
     return (
         <article className="h-full">
@@ -83,10 +76,8 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
                         ) : null}
 
                         <div className="flex items-center justify-between font-mono text-xs text-slate-400">
-                            <time
-                                dateTime={validDate ? date.toISOString() : published_at}
-                            >
-                                {formattedDate}
+                            <time dateTime={published?.iso}>
+                                {published?.dateTime ?? published_at}
                             </time>
                             <span aria-hidden="true" className="text-slate-500 transition-colors group-hover:text-teal-300">
                                 [read -&gt;]

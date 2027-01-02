@@ -1,6 +1,7 @@
 // 投稿詳細画面
 import { notFound } from "next/navigation";
 import {getArticle, getAllArticles} from "../../../lib/api";
+import {formatArticleDate} from "@/lib/articleDate";
 import { ArticleBody } from "./_components/ArticleMainContent";
 import type { Metadata } from 'next'
 import {renderArticle} from "@/lib/md";
@@ -21,16 +22,6 @@ export const generateStaticParams = async  () => {
 };
 
 
-function convertToDateString(date: Date){
-    const [y, mo, d] = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    return `${y}-${mo.toString().padStart(2,'0')}-${d.toString().padStart(2,'0')}`
-}
-
-const toIsoDate = (value: string) => {
-    const date = new Date(value)
-    return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
-}
-
 export async function generateMetadata({ params }: ArticlePageProps ): Promise<Metadata> {
     const slug = (await params).slug
     const article = await getArticle(slug)
@@ -39,7 +30,7 @@ export async function generateMetadata({ params }: ArticlePageProps ): Promise<M
     }
 
     const url = `https://me.milkcocoa.info/articles/${slug}`
-    const publishedTime = toIsoDate(article.date)
+    const publishedTime = formatArticleDate(article.date)?.iso
     return {
         title: article.title,
         description: article.description,
@@ -86,12 +77,13 @@ export default async function Article({params}: ArticlePageProps ) {
     const renderedContent = await renderArticle(article)
     const tocItems = extractToc(renderedContent)
     const articleUrl = `https://me.milkcocoa.info/articles/${slug}`
+    const published = formatArticleDate(article.date)
     const jsonLd = JSON.stringify({
         "@context": "https://schema.org",
         "@type": "BlogPosting",
         headline: article.title,
         description: article.description,
-        datePublished: toIsoDate(article.date) ?? article.date,
+        datePublished: published?.iso,
         author: {
             "@type": "Person",
             name: "milkcocoa",
@@ -138,8 +130,8 @@ export default async function Article({params}: ArticlePageProps ) {
                                         </h1>
                                         <p className="m-0 font-mono text-xs text-slate-400 sm:text-sm">
                                             <span aria-hidden="true" className="text-teal-400">published_at: </span>
-                                            <time dateTime={toIsoDate(article.date) ?? article.date} className="text-slate-200">
-                                                {`${convertToDateString(new Date(article.date))} に公開`}
+                                            <time dateTime={published?.iso} className="text-slate-200">
+                                                {published ? `${published.date} に公開` : article.date}
                                             </time>
                                         </p>
                                     </div>
